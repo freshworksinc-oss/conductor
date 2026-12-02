@@ -50,11 +50,14 @@ LABEL maintainer="Freshworks <search-team@freshworks.com>"
 
 # Alpine busybox 1.38.0-r0+ fixes CVE-2026-26157, CVE-2026-26158, CVE-2026-29004 (RapidFort).
 # Rebuild with: docker build --pull -f docker/ui-next/Dockerfile .
+# Keep the official image's nginx: never let apk swap it for Alpine's nginx package. When both carry
+# the same version (e.g. 1.30.8-r1 on Alpine 3.24) a plain `apk upgrade` "replaces" it, and Alpine's
+# nginx.conf includes conf.d/*.conf at the root context, so our server{} block fails at start
+# ("server" directive is not allowed here) and logs go to the unwritable /var/lib/nginx/logs.
 RUN apk update \
-    && apk upgrade --no-cache \
+    && apk upgrade --no-cache --ignore nginx \
     && apk add --no-cache --upgrade \
         busybox \
-        nginx \
         pcre2 \
         zlib \
         libcrypto3 \

@@ -230,25 +230,27 @@ public class TenantMetadataResourceTest {
     }
 
     @Test
-    public void latestVersionsClassifierFiltersThenPagesTheTenantsList() {
-        WorkflowDef a = def("a", null);
-        WorkflowDef agent = def("b_agent", Map.of("agent_sdk", "x"));
-        WorkflowDef c = def("c", null);
-        when(mockTenantMetadataDAO.getWorkflowDefsLatestVersionsByTenant(TENANT_ID))
-                .thenReturn(List.of(a, agent, c));
+    public void latestVersionsClassifierPageIsAskedOfTheDao() {
+        SearchResult<WorkflowDef> workflows = new SearchResult<>(2, List.of(def("a", null)));
+        SearchResult<WorkflowDef> agents =
+                new SearchResult<>(1, List.of(def("b_agent", Map.of("agent_sdk", "x"))));
+        when(mockTenantMetadataDAO.searchWorkflowDefsLatestVersionsByTenant(
+                        TENANT_ID, 0, 1, null, null, "workflow"))
+                .thenReturn(workflows);
+        when(mockTenantMetadataDAO.searchWorkflowDefsLatestVersionsByTenant(
+                        TENANT_ID, 0, 100, "name", "b", "agent"))
+                .thenReturn(agents);
 
-        SearchResult<WorkflowDef> workflows =
+        assertEquals(
+                workflows,
                 tenantMetadataResource.getWorkflowDefsLatestVersions(
-                        TENANT_ID, 0, 1, null, null, "workflow");
-        SearchResult<WorkflowDef> agents = // no start/size: a page of 100
+                        TENANT_ID, 0, 1, null, null, " workflow "));
+        assertEquals( // no start/size: a page of 100; the filter is passed on with it
+                agents,
                 tenantMetadataResource.getWorkflowDefsLatestVersions(
-                        TENANT_ID, null, null, null, null, "agent");
-
-        assertEquals(2, workflows.getTotalHits()); // agents are not counted
-        assertEquals(List.of(a), workflows.getResults());
-        assertEquals(List.of(agent), agents.getResults());
-        verify(mockTenantMetadataDAO, never())
-                .searchWorkflowDefsLatestVersionsByTenant(any(), anyInt(), anyInt(), any(), any());
+                        TENANT_ID, null, null, "name", "b", "agent"));
+        // the page is the DAO's: the tenant's full latest list is not read here
+        verify(mockTenantMetadataDAO, never()).getWorkflowDefsLatestVersionsByTenant(any());
     }
 
     @Test

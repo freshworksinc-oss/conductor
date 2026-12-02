@@ -153,6 +153,64 @@ class ScyllaMetadataDAOSpec extends ScyllaSpec {
         metadataDAO.getWorkflowNamesByOwner(b).isEmpty()
     }
 
+    def "classifier pages: the untenanted and the tenant listing page the same way, the tenant one scoped"() {
+        given: 'workflows and agents of two tenants (names prefixed so other specs do not count)'
+        String a = "cls-tenant-a"
+        String b = "cls-tenant-b"
+        metadataDAO.createWorkflowDef(ownedDef("cls_a1", 1, a, "one"))
+        metadataDAO.createWorkflowDef(ownedDef("cls_a2", 1, a, "two"))
+        metadataDAO.createWorkflowDef(agentDef("cls_a3_agent", 1, a))
+        metadataDAO.createWorkflowDef(ownedDef("cls_a4", 1, a, "four"))
+        metadataDAO.createWorkflowDef(ownedDef("cls_b1", 1, b, "b one"))
+        metadataDAO.createWorkflowDef(agentDef("cls_b2_agent", 1, b))
+
+        when: 'one page of workflows, untenanted (by name prefix) and for tenant a'
+        def all = metadataDAO.searchWorkflowDefsLatestVersions(0, 2, "name", "cls_", "workflow")
+        def tenant = metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 0, 2, "name", "cls_", "workflow")
+
+        then: 'agents are neither returned nor counted; the tenant page only has tenant a'
+        all.totalHits == 4
+        all.results*.name == ["cls_a1", "cls_a2"]
+        tenant.totalHits == 3
+        tenant.results*.name == ["cls_a1", "cls_a2"]
+        metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 2, 2, "name", "cls_", "workflow").results*.name ==
+                ["cls_a4"]
+
+        and: 'full definitions come back for the page, read by name and latest version'
+        all.results*.description == ["one", "two"]
+
+        and: 'agents by classifier, case-insensitive'
+        metadataDAO.searchWorkflowDefsLatestVersions(0, 10, "name", "cls_", "AGENT").results*.name ==
+                ["cls_a3_agent", "cls_b2_agent"]
+        metadataDAO.searchWorkflowDefsLatestVersionsByOwner(b, 0, 10, null, null, "agent").results*.name ==
+                ["cls_b2_agent"]
+
+        and: 'filtering the untenanted listing on ownerApp gives the tenant listing'
+        metadataDAO.searchWorkflowDefsLatestVersions(0, 10, "ownerApp", a, "workflow").results*.name ==
+                metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 0, 10, null, null, "workflow").results*.name
+
+        and: 'a field filter works with the classifier on both'
+        metadataDAO.searchWorkflowDefsLatestVersions(0, 10, "description", "ONE", "workflow").results*.name ==
+                ["cls_a1", "cls_b1"]
+        metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 0, 10, "description", "ONE", "workflow").results*.name ==
+                ["cls_a1"]
+
+        when: 'a definition becomes an agent in a new version'
+        metadataDAO.createWorkflowDef(agentDef("cls_a1", 2, a))
+
+        then: 'the listings follow its latest version at once'
+        metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 0, 10, null, null, "workflow").results*.name ==
+                ["cls_a2", "cls_a4"]
+        metadataDAO.searchWorkflowDefsLatestVersionsByOwner(a, 0, 10, null, null, "agent").results*.name ==
+                ["cls_a1", "cls_a3_agent"]
+    }
+
+    private static WorkflowDef agentDef(String name, int version, String owner) {
+        WorkflowDef wd = ownedDef(name, version, owner, null)
+        wd.setMetadata([agent_sdk: "spec"])
+        return wd
+    }
+
     def "getWorkflowDefsByName reads only that name's versions, sorted by version"() {
         given:
         [3, 1, 2].each { v ->

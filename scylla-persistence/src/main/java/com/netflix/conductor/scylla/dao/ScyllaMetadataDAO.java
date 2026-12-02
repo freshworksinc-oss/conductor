@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
@@ -31,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import com.netflix.conductor.annotations.Trace;
 import com.netflix.conductor.annotations.VisibleForTesting;
 import com.netflix.conductor.common.metadata.tasks.TaskDef;
+import com.netflix.conductor.common.metadata.workflow.WorkflowClassifier;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
 import com.netflix.conductor.common.metadata.workflow.WorkflowDefSummary;
 import com.netflix.conductor.common.run.SearchResult;
@@ -50,6 +52,7 @@ import com.datastax.driver.core.ResultSetFuture;
 import com.datastax.driver.core.Row;
 import com.datastax.driver.core.Session;
 import com.datastax.driver.core.exceptions.DriverException;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static com.netflix.conductor.common.metadata.tasks.TaskDef.ONE_HOUR;
@@ -334,53 +337,133 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
     }
 
     /**
-     * {@link #latestDefs} grouped by {@code ownerApp}, each list sorted by name; built once per
-     * index snapshot, so a tenant listing is a map lookup instead of a filter over every name.
-     * Definitions without an owner are in no group.
+     * The {@link WorkflowDefIndex.LatestSummary} of every name, sorted by name: what both the
+     * untenanted and the tenant listings filter and page on. Built once per index snapshot, from
+     * the cached latest definitions when they are there, else by reading each name's latest
+     * definition into a summary only (no {@link WorkflowDef}, no tasks kept).
      */
-    private Map<String, List<WorkflowDef>> latestByOwner(WorkflowDefIndex.Snapshot index) {
-        Map<String, List<WorkflowDef>> cached = index.latestByOwner();
+    private List<WorkflowDefIndex.LatestSummary> latestSummaries(WorkflowDefIndex.Snapshot index) {
+        List<WorkflowDefIndex.LatestSummary> cached = index.latestSummaries();
         if (cached != null) {
             return cached;
         }
-        Map<String, List<WorkflowDef>> byOwner = new HashMap<>();
-        for (WorkflowDef def : latestDefs(index)) { // already in name order
-            if (def.getOwnerApp() != null) {
-                byOwner.computeIfAbsent(def.getOwnerApp(), k -> new ArrayList<>()).add(def);
+        List<WorkflowDefIndex.LatestSummary> summaries;
+        List<WorkflowDef> defs = index.latestDefs();
+        if (defs != null) {
+            summaries = new ArrayList<>(defs.size());
+            for (WorkflowDef def : defs) {
+                summaries.add(
+                        new WorkflowDefIndex.LatestSummary(
+                                def.getName(),
+                                def.getVersion(),
+                                def.getOwnerApp(),
+                                def.getOwnerEmail(),
+                                def.getDescription(),
+                                WorkflowClassifier.classifierOf(def)));
             }
+        } else {
+            summaries =
+                    readDefinitions(
+                            latestKeys(index, index.names()),
+                            (key, json) -> {
+                                SummaryFields f = readValue(json, SummaryFields.class);
+                                return new WorkflowDefIndex.LatestSummary(
+                                        key.getLeft(),
+                                        key.getRight(),
+                                        f.ownerApp,
+                                        f.ownerEmail,
+                                        f.description,
+                                        WorkflowClassifier.classifierOf(f.metadata));
+                            });
         }
-        byOwner.replaceAll((owner, defs) -> Collections.unmodifiableList(defs));
-        Map<String, List<WorkflowDef>> built = Collections.unmodifiableMap(byOwner);
-        index.latestByOwner(built);
+        List<WorkflowDefIndex.LatestSummary> built = Collections.unmodifiableList(summaries);
+        index.latestSummaries(built);
         return built;
     }
 
-    private List<WorkflowDef> ownedLatest(WorkflowDefIndex.Snapshot index, String ownerApp) {
+    /**
+     * {@link #latestSummaries} grouped by {@code ownerApp}, each list sorted by name; built once
+     * per index snapshot, so a tenant listing is a map lookup instead of a filter over every name.
+     */
+    private Map<String, List<WorkflowDefIndex.LatestSummary>> summariesByOwner(
+            WorkflowDefIndex.Snapshot index) {
+        Map<String, List<WorkflowDefIndex.LatestSummary>> cached = index.summariesByOwner();
+        if (cached != null) {
+            return cached;
+        }
+        Map<String, List<WorkflowDefIndex.LatestSummary>> byOwner = new HashMap<>();
+        for (WorkflowDefIndex.LatestSummary s : latestSummaries(index)) { // in name order
+            if (s.ownerApp() != null) {
+                byOwner.computeIfAbsent(s.ownerApp(), k -> new ArrayList<>()).add(s);
+            }
+        }
+        byOwner.replaceAll((owner, list) -> Collections.unmodifiableList(list));
+        Map<String, List<WorkflowDefIndex.LatestSummary>> built =
+                Collections.unmodifiableMap(byOwner);
+        index.summariesByOwner(built);
+        return built;
+    }
+
+    /** The summaries of the names whose latest version belongs to the owner, sorted by name. */
+    private List<WorkflowDefIndex.LatestSummary> owned(
+            WorkflowDefIndex.Snapshot index, String ownerApp) {
         if (ownerApp == null) {
             return List.of();
         }
-        return latestByOwner(index).getOrDefault(ownerApp, List.of());
+        return summariesByOwner(index).getOrDefault(ownerApp, List.of());
     }
 
     @Override
     public List<String> getWorkflowNamesByOwner(String ownerApp) {
-        List<WorkflowDef> owned = ownedLatest(defIndex.get(), ownerApp);
+        List<WorkflowDefIndex.LatestSummary> owned = owned(defIndex.get(), ownerApp);
         List<String> names = new ArrayList<>(owned.size());
-        owned.forEach(def -> names.add(def.getName()));
+        owned.forEach(s -> names.add(s.name()));
         return names;
     }
 
+    /** The owner's latest definitions: only the owner's names are read. */
     @Override
     public List<WorkflowDef> getWorkflowDefsLatestVersionsByOwner(String ownerApp) {
-        return new ArrayList<>(ownedLatest(defIndex.get(), ownerApp));
+        WorkflowDefIndex.Snapshot index = defIndex.get();
+        List<WorkflowDef> cached = index.latestDefs();
+        if (cached != null) {
+            List<WorkflowDef> out = new ArrayList<>();
+            cached.forEach(
+                    def -> {
+                        if (ownerApp != null && ownerApp.equals(def.getOwnerApp())) {
+                            out.add(def);
+                        }
+                    });
+            return out;
+        }
+        return readWorkflowDefs(keysOf(owned(index, ownerApp)));
     }
 
-    /** One page of the owner's latest definitions; nothing is read beyond the cached latest. */
     @Override
     public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByOwner(
             String ownerApp, int start, int size, String filterField, String filterValue) {
-        return filterAndPage(
-                ownedLatest(defIndex.get(), ownerApp), start, size, filterField, filterValue);
+        return searchWorkflowDefsLatestVersionsByOwner(
+                ownerApp, start, size, filterField, filterValue, null);
+    }
+
+    /**
+     * One page of the owner's latest definitions: the same page as {@link
+     * #searchWorkflowDefsLatestVersions(int, int, String, String, String)}, over the owner's names
+     * only. Only the page's definitions are read.
+     */
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByOwner(
+            String ownerApp,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        if (ownerApp == null) {
+            return new SearchResult<>(0, List.of());
+        }
+        return pageLatest(
+                defIndex.get(), ownerApp, start, size, filterField, filterValue, classifier);
     }
 
     /**
@@ -391,8 +474,8 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
     public List<WorkflowDef> getWorkflowDefsByOwner(String ownerApp) {
         WorkflowDefIndex.Snapshot index = defIndex.get();
         List<ImmutablePair<String, Integer>> keys = new ArrayList<>();
-        for (WorkflowDef latest : ownedLatest(index, ownerApp)) {
-            String name = latest.getName();
+        for (WorkflowDefIndex.LatestSummary latest : owned(index, ownerApp)) {
+            String name = latest.name();
             index.versions(name).forEach(v -> keys.add(ImmutablePair.of(name, v)));
         }
         List<WorkflowDef> defs = readWorkflowDefs(keys); // name order, then ascending version
@@ -433,67 +516,124 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
 
     @Override
     public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(int start, int size) {
-        return searchWorkflowDefsLatestVersions(start, size, null, null);
+        return searchWorkflowDefsLatestVersions(start, size, null, null, null);
     }
 
-    /**
-     * One page of the latest versions, sorted by name. Only the page's definitions are read; a
-     * filter on the name uses the index, a filter on another field reads the latest definitions
-     * (cached).
-     */
     @Override
     public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
             int start, int size, String filterField, String filterValue) {
-        WorkflowDefIndex.Snapshot index = defIndex.get();
-        boolean filtered = filterValue != null && !filterValue.isEmpty();
-        if (filtered && !"name".equals(filterField)) {
-            return filterAndPage(latestDefs(index), start, size, filterField, filterValue);
-        }
-        List<String> names = index.names();
-        if (filtered) {
-            String wanted = filterValue.toLowerCase(java.util.Locale.ROOT);
-            names.removeIf(n -> !n.toLowerCase(java.util.Locale.ROOT).contains(wanted));
-        }
-        int from = Math.min(Math.max(start, 0), names.size());
-        int to = Math.min(from + Math.max(size, 0), names.size());
-        List<WorkflowDef> page = readWorkflowDefs(latestKeys(index, names.subList(from, to)));
-        return new SearchResult<>(names.size(), page);
+        return searchWorkflowDefsLatestVersions(start, size, filterField, filterValue, null);
     }
 
     /**
-     * One page of {@code defs} (already sorted by name), keeping only the definitions whose field
-     * contains the value (case-insensitive) when a filter is given. The total is the filtered
-     * count.
+     * One page of the latest versions, sorted by name. Only the page's definitions are read; see
+     * {@link #pageLatest}.
      */
-    private static SearchResult<WorkflowDef> filterAndPage(
-            List<WorkflowDef> defs, int start, int size, String filterField, String filterValue) {
-        List<WorkflowDef> matches = defs;
-        if (filterValue != null && !filterValue.isEmpty()) {
-            String wanted = filterValue.toLowerCase(Locale.ROOT);
-            matches = new ArrayList<>();
-            for (WorkflowDef def : defs) {
-                String value = fieldOf(def, filterField);
-                if (value != null && value.toLowerCase(Locale.ROOT).contains(wanted)) {
-                    matches.add(def);
-                }
-            }
-        }
-        int from = Math.min(Math.max(start, 0), matches.size());
-        int to = Math.min(from + Math.max(size, 0), matches.size());
-        return new SearchResult<>(matches.size(), new ArrayList<>(matches.subList(from, to)));
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
+            int start, int size, String filterField, String filterValue, String classifier) {
+        return pageLatest(defIndex.get(), null, start, size, filterField, filterValue, classifier);
     }
 
-    private static String fieldOf(WorkflowDef def, String field) {
+    /**
+     * The one page builder behind both the untenanted ({@code ownerApp} null) and the tenant
+     * listings, so they differ only in the names they start from.
+     *
+     * <ul>
+     *   <li>No owner, classifier or filter on a field other than the name: the names come from the
+     *       index alone; nothing is read before the page.
+     *   <li>Otherwise: the names come from the {@link WorkflowDefIndex.LatestSummary summaries}
+     *       (built once per index snapshot), filtered by owner, classifier and field.
+     * </ul>
+     *
+     * Either way only the page's latest definitions are then read, concurrently. {@code totalHits}
+     * is the count after the filters.
+     */
+    private SearchResult<WorkflowDef> pageLatest(
+            WorkflowDefIndex.Snapshot index,
+            String ownerApp,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        boolean byValue = filterValue != null && !filterValue.isEmpty();
+        boolean byClassifier = classifier != null && !classifier.isBlank();
+        String wanted = byValue ? filterValue.toLowerCase(Locale.ROOT) : null;
+
+        if (ownerApp == null && !byClassifier && (!byValue || isNameField(filterField))) {
+            List<String> names = index.names();
+            if (byValue) {
+                names.removeIf(n -> !n.toLowerCase(Locale.ROOT).contains(wanted));
+            }
+            List<String> page = slice(names, start, size);
+            return new SearchResult<>(names.size(), readWorkflowDefs(latestKeys(index, page)));
+        }
+
+        List<WorkflowDefIndex.LatestSummary> candidates =
+                ownerApp != null ? owned(index, ownerApp) : latestSummaries(index);
+        String wantedClassifier = byClassifier ? classifier.trim() : null;
+        List<WorkflowDefIndex.LatestSummary> matches = new ArrayList<>();
+        for (WorkflowDefIndex.LatestSummary s : candidates) {
+            if (byClassifier && !wantedClassifier.equalsIgnoreCase(s.classifier())) {
+                continue;
+            }
+            if (byValue) {
+                String value = fieldOf(s, filterField);
+                if (value == null || !value.toLowerCase(Locale.ROOT).contains(wanted)) {
+                    continue;
+                }
+            }
+            matches.add(s);
+        }
+        List<WorkflowDefIndex.LatestSummary> page = slice(matches, start, size);
+        return new SearchResult<>(matches.size(), readWorkflowDefs(keysOf(page)));
+    }
+
+    private static <T> List<T> slice(List<T> list, int start, int size) {
+        int from = Math.min(Math.max(start, 0), list.size());
+        int to = (int) Math.min((long) from + Math.max(size, 0), list.size());
+        return list.subList(from, to);
+    }
+
+    private static List<ImmutablePair<String, Integer>> keysOf(
+            List<WorkflowDefIndex.LatestSummary> summaries) {
+        List<ImmutablePair<String, Integer>> keys = new ArrayList<>(summaries.size());
+        summaries.forEach(s -> keys.add(ImmutablePair.of(s.name(), s.version())));
+        return keys;
+    }
+
+    /** The filter fields other than the name; anything else filters on the name. */
+    private static boolean isNameField(String field) {
+        return !"description".equals(field)
+                && !"ownerEmail".equals(field)
+                && !"ownerApp".equals(field);
+    }
+
+    private static String fieldOf(WorkflowDefIndex.LatestSummary s, String field) {
         switch (field == null ? "" : field) {
             case "description":
-                return def.getDescription();
+                return s.description();
             case "ownerEmail":
-                return def.getOwnerEmail();
+                return s.ownerEmail();
             case "ownerApp":
-                return def.getOwnerApp();
+                return s.ownerApp();
             default:
-                return def.getName();
+                return s.name();
         }
+    }
+
+    /**
+     * The top-level fields of a workflow definition that {@link WorkflowDefIndex.LatestSummary}
+     * keeps; everything else in the JSON (tasks, schemas, ...) is skipped while parsing. Public
+     * because Jackson Afterburner generates its deserializer in another class loader.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static final class SummaryFields {
+        public String ownerApp;
+        public String ownerEmail;
+        public String description;
+        public Map<String, Object> metadata;
     }
 
     private static WorkflowDefSummary summary(String name, int version) {
@@ -539,19 +679,34 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
      * order of the keys (missing ones skipped).
      */
     private List<WorkflowDef> readWorkflowDefs(List<ImmutablePair<String, Integer>> keys) {
-        List<WorkflowDef> out = new ArrayList<>(keys.size());
-        ArrayDeque<ResultSetFuture> window = new ArrayDeque<>();
+        return readDefinitions(keys, (key, json) -> readValue(json, WorkflowDef.class));
+    }
+
+    /**
+     * Reads the definitions of {@code keys} through a window of {@link #READ_CONCURRENCY}
+     * concurrent queries and maps each one's JSON as it arrives, so at most a window of raw rows is
+     * held. Results are in the order of the keys; missing ones are skipped.
+     */
+    private <T> List<T> readDefinitions(
+            List<ImmutablePair<String, Integer>> keys,
+            BiFunction<ImmutablePair<String, Integer>, String, T> mapper) {
+        List<T> out = new ArrayList<>(keys.size());
+        ArrayDeque<ImmutablePair<ImmutablePair<String, Integer>, ResultSetFuture>> window =
+                new ArrayDeque<>();
         try {
             for (ImmutablePair<String, Integer> key : keys) {
                 if (window.size() >= READ_CONCURRENCY) {
-                    addRow(out, window.poll());
+                    addRow(out, window.poll(), mapper);
                 }
                 window.add(
-                        session.executeAsync(
-                                selectWorkflowDefStatement.bind(key.getLeft(), key.getRight())));
+                        ImmutablePair.of(
+                                key,
+                                session.executeAsync(
+                                        selectWorkflowDefStatement.bind(
+                                                key.getLeft(), key.getRight()))));
             }
             while (!window.isEmpty()) {
-                addRow(out, window.poll());
+                addRow(out, window.poll(), mapper);
             }
             recordCassandraDaoRequests("getWorkflowDefs");
             return out;
@@ -563,10 +718,16 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
         }
     }
 
-    private void addRow(List<WorkflowDef> out, ResultSetFuture future) {
-        Row row = future.getUninterruptibly().one();
+    private static <T> void addRow(
+            List<T> out,
+            ImmutablePair<ImmutablePair<String, Integer>, ResultSetFuture> pending,
+            BiFunction<ImmutablePair<String, Integer>, String, T> mapper) {
+        Row row = pending.getRight().getUninterruptibly().one();
         if (row != null) {
-            out.add(readValue(row.getString(WORKFLOW_DEFINITION_KEY), WorkflowDef.class));
+            T value = mapper.apply(pending.getLeft(), row.getString(WORKFLOW_DEFINITION_KEY));
+            if (value != null) {
+                out.add(value);
+            }
         }
     }
 

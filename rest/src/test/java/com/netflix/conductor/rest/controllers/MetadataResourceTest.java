@@ -161,7 +161,7 @@ public class MetadataResourceTest {
 
         when(mockMetadataService.getWorkflowDefsLatestVersions()).thenReturn(listOfWorkflowDef);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(null, null, null, null);
+                metadataResource.getAllWorkflowsWithLatestVersions(null, null, null, null, null);
 
         assertEquals(1, result.getTotalHits());
         assertEquals(listOfWorkflowDef, result.getResults());
@@ -183,7 +183,7 @@ public class MetadataResourceTest {
         when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 10))
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(0, 10, null, null);
+                metadataResource.getAllWorkflowsWithLatestVersions(0, 10, null, null, null);
 
         assertEquals(100, result.getTotalHits());
         assertEquals(listOfWorkflowDef, result.getResults());
@@ -204,7 +204,7 @@ public class MetadataResourceTest {
         when(mockMetadataService.searchWorkflowDefsLatestVersions(20, 100))
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(20, null, null, null);
+                metadataResource.getAllWorkflowsWithLatestVersions(20, null, null, null, null);
 
         assertEquals(50, result.getTotalHits());
         assertEquals(1, result.getResults().size());
@@ -225,7 +225,7 @@ public class MetadataResourceTest {
         when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 50))
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(null, 50, null, null);
+                metadataResource.getAllWorkflowsWithLatestVersions(null, 50, null, null, null);
 
         assertEquals(50, result.getTotalHits());
         assertEquals(1, result.getResults().size());
@@ -246,7 +246,7 @@ public class MetadataResourceTest {
         when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 15, "name", "payment"))
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(0, 15, "name", "payment");
+                metadataResource.getAllWorkflowsWithLatestVersions(0, 15, "name", "payment", null);
 
         assertEquals(1, result.getTotalHits());
         assertEquals(listOfWorkflowDef, result.getResults());
@@ -262,7 +262,7 @@ public class MetadataResourceTest {
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
                 metadataResource.getAllWorkflowsWithLatestVersions(
-                        null, null, "description", "test");
+                        null, null, "description", "test", null);
 
         assertEquals(0, result.getTotalHits());
         verify(mockMetadataService, times(1))
@@ -276,7 +276,7 @@ public class MetadataResourceTest {
         when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 15))
                 .thenReturn(expectedResult);
         SearchResult<WorkflowDef> result =
-                metadataResource.getAllWorkflowsWithLatestVersions(0, 15, "name", "");
+                metadataResource.getAllWorkflowsWithLatestVersions(0, 15, "name", "", null);
 
         assertEquals(50, result.getTotalHits());
         verify(mockMetadataService, times(1)).searchWorkflowDefsLatestVersions(0, 15);
@@ -415,5 +415,25 @@ public class MetadataResourceTest {
         assertEquals(all, metadataResource.getAll(null, null, " "));
         org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
                 .getWorkflowDefsByName(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    public void latestVersionsWithClassifierIsOnePageOfThatClassifier() {
+        SearchResult<WorkflowDef> page = new SearchResult<>(42, List.of(new WorkflowDef()));
+        when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 15, null, null, "workflow"))
+                .thenReturn(page);
+        when(mockMetadataService.searchWorkflowDefsLatestVersions(0, 100, "name", "pay", "agent"))
+                .thenReturn(page);
+
+        assertEquals(
+                page,
+                metadataResource.getAllWorkflowsWithLatestVersions(0, 15, null, null, "workflow"));
+        // no start/size: still one page (of 100), never the whole list
+        assertEquals(
+                page,
+                metadataResource.getAllWorkflowsWithLatestVersions(
+                        null, null, "name", "pay", " agent "));
+        org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
+                .getWorkflowDefsLatestVersions();
     }
 }

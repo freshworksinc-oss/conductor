@@ -38,6 +38,7 @@ import com.netflix.conductor.dao.EventHandlerDAO;
 import com.netflix.conductor.dao.MetadataDAO;
 import com.netflix.conductor.dao.PaginatedMetadataDAO;
 import com.netflix.conductor.dao.WorkflowDefIndexDAO;
+import com.netflix.conductor.tenant.WorkflowDefPages;
 import com.netflix.conductor.validations.ValidationContext;
 
 @Service
@@ -297,6 +298,34 @@ public class MetadataServiceImpl implements MetadataService {
         // Non-Postgres DAOs don't support server-side filtering.
         // Return unfiltered paginated results; the UI handles client-side filtering.
         return searchWorkflowDefsLatestVersions(start, size);
+    }
+
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
+            int start, int size, String filterField, String filterValue, String classifier) {
+        if (classifier == null || classifier.isBlank()) {
+            return searchWorkflowDefsLatestVersions(start, size, filterField, filterValue);
+        }
+        boolean filtered = filterValue != null && !filterValue.isEmpty();
+        if (filtered && (filterField == null || !ALLOWED_FILTER_FIELDS.contains(filterField))) {
+            throw new IllegalArgumentException("Invalid filter field: " + filterField);
+        }
+        if (metadataDAO instanceof PaginatedMetadataDAO) {
+            return ((PaginatedMetadataDAO) metadataDAO)
+                    .searchWorkflowDefsLatestVersions(
+                            start,
+                            size,
+                            filtered ? filterField : null,
+                            filtered ? filterValue : null,
+                            classifier);
+        }
+        return WorkflowDefPages.filterAndPage(
+                metadataDAO.getAllWorkflowDefsLatestVersions(),
+                start,
+                size,
+                filtered ? filterField : null,
+                filtered ? filterValue : null,
+                classifier);
     }
 
     public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {

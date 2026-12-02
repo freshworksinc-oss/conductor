@@ -16,6 +16,7 @@ import java.util.List;
 
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
 import com.netflix.conductor.common.run.SearchResult;
+import com.netflix.conductor.tenant.WorkflowDefPages;
 
 /**
  * Optional interface for {@link MetadataDAO} implementations that can list workflow definitions of
@@ -41,6 +42,32 @@ public interface OwnerScopedMetadataDAO {
      */
     SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByOwner(
             String ownerApp, int start, int size, String filterField, String filterValue);
+
+    /**
+     * As {@link #searchWorkflowDefsLatestVersionsByOwner(String, int, int, String, String)},
+     * keeping only one {@code classifier} when it is non-blank: the owner-scoped counterpart of
+     * {@link PaginatedMetadataDAO#searchWorkflowDefsLatestVersions(int, int, String, String,
+     * String)}. The default pages the owner's latest definitions in memory.
+     */
+    default SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByOwner(
+            String ownerApp,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        if (classifier == null || classifier.isBlank()) {
+            return searchWorkflowDefsLatestVersionsByOwner(
+                    ownerApp, start, size, filterField, filterValue);
+        }
+        return WorkflowDefPages.filterAndPage(
+                getWorkflowDefsLatestVersionsByOwner(ownerApp),
+                start,
+                size,
+                filterField,
+                filterValue,
+                classifier);
+    }
 
     /**
      * Every version owned by the owner of each of the owner's names, ordered by name and version.

@@ -78,8 +78,18 @@ public class DaoTenantMetadataDAO implements TenantMetadataDAO {
 
     @Override
     public List<WorkflowDef> getWorkflowDefsByNameAndTenant(String tenantId, String name) {
-        // the same per-definition ownership rule as getWorkflowDefsByTenant, on one name's versions
-        return owned(tenantId, metadataDAO.getWorkflowDefsByName(name)).stream()
+        // The same rule as getWorkflowDefsByTenant and getWorkflowVersionsByTenant: the name is the
+        // tenant's when its latest version is, and then only the tenant's own versions are listed.
+        List<WorkflowDef> defs = metadataDAO.getWorkflowDefsByName(name);
+        if (defs == null || defs.isEmpty()) {
+            return List.of();
+        }
+        WorkflowDef latest =
+                defs.stream().max(Comparator.comparingInt(WorkflowDef::getVersion)).get();
+        if (!isOwnedBy(tenantId, latest)) {
+            return List.of();
+        }
+        return owned(tenantId, defs).stream()
                 .sorted(BY_NAME_THEN_VERSION)
                 .collect(Collectors.toList());
     }
@@ -108,6 +118,26 @@ public class DaoTenantMetadataDAO implements TenantMetadataDAO {
         }
         return TenantMetadataDAO.super.searchWorkflowDefsLatestVersionsByTenant(
                 tenantId, start, size, filterField, filterValue);
+    }
+
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByTenant(
+            String tenantId,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        if (ownerScoped != null) {
+            if (tenantId == null) {
+                return new SearchResult<>(0, List.of());
+            }
+            // the same page as the untenanted listing, scoped to the tenant's names
+            return ownerScoped.searchWorkflowDefsLatestVersionsByOwner(
+                    tenantId, start, size, filterField, filterValue, classifier);
+        }
+        return TenantMetadataDAO.super.searchWorkflowDefsLatestVersionsByTenant(
+                tenantId, start, size, filterField, filterValue, classifier);
     }
 
     @Override

@@ -14,6 +14,7 @@ package com.netflix.conductor.dao;
 
 import com.netflix.conductor.common.metadata.workflow.WorkflowDef;
 import com.netflix.conductor.common.run.SearchResult;
+import com.netflix.conductor.tenant.WorkflowDefPages;
 
 /**
  * Optional interface for MetadataDAO implementations that support database-level pagination for
@@ -47,4 +48,25 @@ public interface PaginatedMetadataDAO {
      */
     SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
             int start, int size, String filterField, String filterValue);
+
+    /**
+     * As {@link #searchWorkflowDefsLatestVersions(int, int, String, String)}, keeping only the
+     * definitions of one {@code classifier} (see {@link
+     * com.netflix.conductor.common.metadata.workflow.WorkflowClassifier}) when it is non-blank; the
+     * total is the count after both filters.
+     *
+     * <p>The default reads every filtered latest definition and pages in memory. Persistence
+     * modules that can tell a name's classifier without its definition should override it so only
+     * the page's definitions are read.
+     */
+    default SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
+            int start, int size, String filterField, String filterValue, String classifier) {
+        if (classifier == null || classifier.isBlank()) {
+            return searchWorkflowDefsLatestVersions(start, size, filterField, filterValue);
+        }
+        SearchResult<WorkflowDef> all =
+                searchWorkflowDefsLatestVersions(0, Integer.MAX_VALUE, filterField, filterValue);
+        return WorkflowDefPages.filterAndPage(
+                all.getResults(), start, size, null, null, classifier);
+    }
 }

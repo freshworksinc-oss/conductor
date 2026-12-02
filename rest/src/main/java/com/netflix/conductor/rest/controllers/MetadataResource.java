@@ -159,15 +159,33 @@ public class MetadataResource {
             @RequestParam(value = "start", required = false) Integer start,
             @RequestParam(value = "size", required = false) Integer size,
             @RequestParam(value = "filterField", required = false) String filterField,
-            @RequestParam(value = "filterValue", required = false) String filterValue) {
-        if (start != null || size != null || filterField != null || filterValue != null) {
+            @RequestParam(value = "filterValue", required = false) String filterValue,
+            @RequestParam(value = "classifier", required = false) String classifier) {
+        boolean byClassifier = classifier != null && !classifier.isBlank();
+        if (byClassifier
+                || start != null
+                || size != null
+                || filterField != null
+                || filterValue != null) {
             int effectiveStart = start != null ? start : 0;
             int effectiveSize = size != null ? size : 100;
+            boolean filtered =
+                    filterField != null
+                            && filterValue != null
+                            && !filterField.isEmpty()
+                            && !filterValue.isEmpty();
 
-            if (filterField != null
-                    && filterValue != null
-                    && !filterField.isEmpty()
-                    && !filterValue.isEmpty()) {
+            if (byClassifier) {
+                // agent vs workflow definitions (the UI's definitions pages), one page
+                return metadataService.searchWorkflowDefsLatestVersions(
+                        effectiveStart,
+                        effectiveSize,
+                        filtered ? filterField : null,
+                        filtered ? filterValue : null,
+                        classifier.trim());
+            }
+
+            if (filtered) {
                 return metadataService.searchWorkflowDefsLatestVersions(
                         effectiveStart, effectiveSize, filterField, filterValue);
             }

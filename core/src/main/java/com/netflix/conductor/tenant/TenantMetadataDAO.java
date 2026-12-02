@@ -69,6 +69,32 @@ public interface TenantMetadataDAO {
                 null);
     }
 
+    /**
+     * As {@link #searchWorkflowDefsLatestVersionsByTenant(String, int, int, String, String)},
+     * keeping only one {@code classifier} (agent vs workflow) when it is non-blank; the tenant
+     * counterpart of {@code GET /api/metadata/workflow/latest-versions?classifier=}. The default
+     * pages the full tenant list in memory.
+     */
+    default SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByTenant(
+            String tenantId,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        if (classifier == null || classifier.isBlank()) {
+            return searchWorkflowDefsLatestVersionsByTenant(
+                    tenantId, start, size, filterField, filterValue);
+        }
+        return WorkflowDefPages.filterAndPage(
+                getWorkflowDefsLatestVersionsByTenant(tenantId),
+                start,
+                size,
+                filterField,
+                filterValue,
+                classifier);
+    }
+
     /** The tenant's workflow names with a summary of each version. */
     Map<String, List<WorkflowDefSummary>> getWorkflowNamesAndVersionsByTenant(String tenantId);
 

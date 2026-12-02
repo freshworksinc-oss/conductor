@@ -94,18 +94,52 @@ public class DaoTenantMetadataDAOTest {
 
     @Test
     public void listsOneNamesVersionsOwnedByTheTenantWithoutReadingEverything() {
+        // fs owns the latest (v3): fs gets its own versions, not other's v2
         when(metadataDAO.getWorkflowDefsByName("b_flow"))
                 .thenReturn(
                         List.of(
-                                wf("b_flow", 2, "fs"),
+                                wf("b_flow", 3, "fs"),
                                 wf("b_flow", 1, "fs"),
-                                wf("b_flow", 3, "other")));
+                                wf("b_flow", 2, "other")));
 
         List<WorkflowDef> defs = dao.getWorkflowDefsByNameAndTenant("fs", "b_flow");
 
-        assertEquals(List.of(1, 2), defs.stream().map(WorkflowDef::getVersion).toList());
-        assertTrue(dao.getWorkflowDefsByNameAndTenant("other_tenant", "b_flow").isEmpty());
+        assertEquals(List.of(1, 3), defs.stream().map(WorkflowDef::getVersion).toList());
+        // the latest is not other's, so the name is not other's (as getWorkflowVersionsByTenant)
+        assertTrue(dao.getWorkflowDefsByNameAndTenant("other", "b_flow").isEmpty());
+        assertTrue(dao.getWorkflowDefsByNameAndTenant("fs", "missing").isEmpty());
         org.mockito.Mockito.verify(metadataDAO, org.mockito.Mockito.never()).getAllWorkflowDefs();
+    }
+
+    @Test
+    public void classifierPageGoesToTheOwnerScopedPersistence() {
+        MetadataDAO scoped =
+                mock(
+                        MetadataDAO.class,
+                        org.mockito.Mockito.withSettings()
+                                .extraInterfaces(
+                                        com.netflix.conductor.dao.OwnerScopedMetadataDAO.class));
+        com.netflix.conductor.dao.OwnerScopedMetadataDAO owner =
+                (com.netflix.conductor.dao.OwnerScopedMetadataDAO) scoped;
+        com.netflix.conductor.common.run.SearchResult<WorkflowDef> page =
+                new com.netflix.conductor.common.run.SearchResult<>(3, List.of(wf("a", 1, "fs")));
+        when(owner.searchWorkflowDefsLatestVersionsByOwner("fs", 0, 15, null, null, "workflow"))
+                .thenReturn(page);
+
+        DaoTenantMetadataDAO scopedDao = new DaoTenantMetadataDAO(scoped);
+
+        assertEquals(
+                page,
+                scopedDao.searchWorkflowDefsLatestVersionsByTenant(
+                        "fs", 0, 15, null, null, "workflow"));
+        assertEquals(
+                0,
+                scopedDao
+                        .searchWorkflowDefsLatestVersionsByTenant(
+                                null, 0, 15, null, null, "workflow")
+                        .getTotalHits());
+        org.mockito.Mockito.verify(scoped, org.mockito.Mockito.never())
+                .getAllWorkflowDefsLatestVersions();
     }
 
     @Test

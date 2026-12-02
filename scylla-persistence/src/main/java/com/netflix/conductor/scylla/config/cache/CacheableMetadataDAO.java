@@ -190,6 +190,13 @@ public class CacheableMetadataDAO
                 start, size, filterField, filterValue);
     }
 
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
+            int start, int size, String filterField, String filterValue, String classifier) {
+        return scyllaMetadataDAO.searchWorkflowDefsLatestVersions(
+                start, size, filterField, filterValue, classifier);
+    }
+
     // Tenant (ownerApp) listings: without these the tenant DAO would filter every definition.
 
     @Override
@@ -207,6 +214,18 @@ public class CacheableMetadataDAO
             String ownerApp, int start, int size, String filterField, String filterValue) {
         return scyllaMetadataDAO.searchWorkflowDefsLatestVersionsByOwner(
                 ownerApp, start, size, filterField, filterValue);
+    }
+
+    @Override
+    public SearchResult<WorkflowDef> searchWorkflowDefsLatestVersionsByOwner(
+            String ownerApp,
+            int start,
+            int size,
+            String filterField,
+            String filterValue,
+            String classifier) {
+        return scyllaMetadataDAO.searchWorkflowDefsLatestVersionsByOwner(
+                ownerApp, start, size, filterField, filterValue, classifier);
     }
 
     @Override

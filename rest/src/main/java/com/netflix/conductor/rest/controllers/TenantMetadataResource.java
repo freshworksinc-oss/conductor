@@ -27,7 +27,6 @@ import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.tenant.TenantMetadataConditions;
 import com.netflix.conductor.tenant.TenantMetadataDAO;
-import com.netflix.conductor.tenant.WorkflowDefPages;
 
 @RestController
 @RequestMapping("/api/tenant/metadata")
@@ -106,15 +105,15 @@ public class TenantMetadataResource {
                             && !filterField.isEmpty()
                             && !filterValue.isEmpty();
             if (byClassifier) {
-                // derived from each definition's metadata: filter the tenant's latest
-                // definitions (an in-memory slice on Scylla), then page
-                return WorkflowDefPages.filterAndPage(
-                        tenantMetadataDAO.getWorkflowDefsLatestVersionsByTenant(tenantId),
+                // agent vs workflow definitions, one page, as
+                // /api/metadata/workflow/latest-versions
+                return tenantMetadataDAO.searchWorkflowDefsLatestVersionsByTenant(
+                        tenantId,
                         start != null ? start : 0,
                         size != null ? size : DEFAULT_PAGE_SIZE,
                         filtered ? filterField : null,
                         filtered ? filterValue : null,
-                        classifier);
+                        classifier.trim());
             }
             return tenantMetadataDAO.searchWorkflowDefsLatestVersionsByTenant(
                     tenantId,

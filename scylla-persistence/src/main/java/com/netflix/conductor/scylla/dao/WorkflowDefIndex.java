@@ -43,14 +43,28 @@ final class WorkflowDefIndex {
     }
 
     /**
-     * The index at one moment: immutable, apart from the lazily cached latest definitions (and the
-     * per-owner view built from them).
+     * The fields the definition listings filter on, for the latest version of one name: its owner
+     * (tenant), owner e-mail, description and classifier (agent vs workflow). Enough to choose a
+     * page, after which only that page's definitions are read.
+     */
+    record LatestSummary(
+            String name,
+            int version,
+            String ownerApp,
+            String ownerEmail,
+            String description,
+            String classifier) {}
+
+    /**
+     * The index at one moment: immutable, apart from what is lazily cached with it (the latest
+     * definitions, and the latest summaries with their per-owner view).
      */
     static final class Snapshot {
         private final NavigableMap<String, NavigableSet<Integer>> versionsByName;
         private final int entries;
         private volatile List<WorkflowDef> latestDefs;
-        private volatile Map<String, List<WorkflowDef>> latestByOwner;
+        private volatile List<LatestSummary> latestSummaries;
+        private volatile Map<String, List<LatestSummary>> summariesByOwner;
 
         Snapshot(NavigableMap<String, NavigableSet<Integer>> versionsByName, int entries) {
             this.versionsByName = versionsByName;
@@ -93,16 +107,27 @@ final class WorkflowDefIndex {
         }
 
         /**
-         * The latest definitions grouped by {@code ownerApp} (each list sorted by name), if already
-         * built for this snapshot (else null). Built from {@link #latestDefs()}, so it changes
-         * exactly when they do.
+         * What the listings filter and page on for the latest version of every name, sorted by
+         * name, if already read for this snapshot (else null). Small: no tasks or other bodies.
          */
-        Map<String, List<WorkflowDef>> latestByOwner() {
-            return latestByOwner;
+        List<LatestSummary> latestSummaries() {
+            return latestSummaries;
         }
 
-        void latestByOwner(Map<String, List<WorkflowDef>> byOwner) {
-            this.latestByOwner = byOwner;
+        void latestSummaries(List<LatestSummary> summaries) {
+            this.latestSummaries = summaries;
+        }
+
+        /**
+         * {@link #latestSummaries()} grouped by {@code ownerApp} (each list sorted by name), if
+         * already built for this snapshot (else null). Names without an owner are in no group.
+         */
+        Map<String, List<LatestSummary>> summariesByOwner() {
+            return summariesByOwner;
+        }
+
+        void summariesByOwner(Map<String, List<LatestSummary>> byOwner) {
+            this.summariesByOwner = byOwner;
         }
     }
 

@@ -205,4 +205,11 @@ public interface MetadataService {
      */
     SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
             int start, int size, String filterField, String filterValue);
+
+    /**
+     * As {@link #searchWorkflowDefsLatestVersions(int, int, String, String)}, keeping only the
+     * definitions of one classifier (agent vs workflow) when {@code classifier} is non-blank.
+     */
+    SearchResult<WorkflowDef> searchWorkflowDefsLatestVersions(
+            int start, int size, String filterField, String filterValue, String classifier);
 }

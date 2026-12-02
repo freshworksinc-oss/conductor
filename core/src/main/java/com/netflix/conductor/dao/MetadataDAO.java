@@ -90,6 +90,24 @@ public interface MetadataDAO {
     List<WorkflowDef> getAllWorkflowDefsLatestVersions();
 
     /**
+     * Every version of one workflow definition. Persistence modules should override this with a
+     * query on the name, so a lookup for one workflow does not read every definition.
+     *
+     * @param name workflow name
+     * @return the definitions of that name, sorted by version ascending; empty when unknown
+     */
+    default List<WorkflowDef> getWorkflowDefsByName(String name) {
+        List<WorkflowDef> all = getAllWorkflowDefs();
+        if (all == null) {
+            return List.of();
+        }
+        return all.stream()
+                .filter(def -> def.getName().equals(name))
+                .sorted((a, b) -> Integer.compare(a.getVersion(), b.getVersion()))
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Returns distinct workflow definition names without loading full definition bodies.
      * Persistence modules should override this with an optimized query (e.g. SELECT DISTINCT name).
      *

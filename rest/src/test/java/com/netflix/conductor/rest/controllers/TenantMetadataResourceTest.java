@@ -12,6 +12,7 @@
  */
 package com.netflix.conductor.rest.controllers;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.Before;
@@ -26,7 +27,10 @@ import com.netflix.conductor.tenant.TenantMetadataDAO;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class TenantMetadataResourceTest {
@@ -120,5 +124,31 @@ public class TenantMetadataResourceTest {
         assertEquals(
                 "No such workflow found by name: data_arrangement_11, version: null",
                 ex.getMessage());
+    }
+
+    @Test
+    public void testGetWorkflowDefsWithNameReadsOnlyThatWorkflow() {
+        WorkflowDef v1 = new WorkflowDef();
+        v1.setName("w");
+        v1.setVersion(1);
+        WorkflowDef v2 = new WorkflowDef();
+        v2.setName("w");
+        v2.setVersion(2);
+        when(mockTenantMetadataDAO.getWorkflowDefsByNameAndTenant(TENANT_ID, "w"))
+                .thenReturn(List.of(v1, v2));
+
+        assertEquals(List.of(v1, v2), tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, "w"));
+        assertEquals(List.of(v2), tenantMetadataResource.getWorkflowDefs(TENANT_ID, true, "w"));
+        verify(mockTenantMetadataDAO, never()).getWorkflowDefsByTenant(anyString());
+        verify(mockTenantMetadataDAO, never()).getWorkflowDefsLatestVersionsByTenant(anyString());
+    }
+
+    @Test
+    public void testGetWorkflowDefsWithoutNameListsTheTenantsDefinitions() {
+        List<WorkflowDef> all = List.of(new WorkflowDef());
+        when(mockTenantMetadataDAO.getWorkflowDefsByTenant(TENANT_ID)).thenReturn(all);
+
+        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null));
+        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, " "));
     }
 }

@@ -599,25 +599,28 @@ public class ScyllaMetadataDAO extends ScyllaBaseDAO
         }
     }
 
-    private List<WorkflowDef> getAllWorkflowDefVersions(String name) {
+    /**
+     * Every version of one name in a single query: {@code workflow_definitions} is partitioned by
+     * name, so this reads one partition instead of every definition.
+     */
+    @Override
+    public List<WorkflowDef> getWorkflowDefsByName(String name) {
         try {
             ResultSet resultSet =
                     session.execute(selectAllWorkflowDefVersionsByNameStatement.bind(name));
-            recordCassandraDaoRequests("getAllWorkflowDefVersions", "n/a", name);
-            List<Row> rows = resultSet.all();
-            if (rows.size() == 0) {
-                LOGGER.info("Not workflow definitions were found for : {}", name);
-                return null;
+            recordCassandraDaoRequests("getWorkflowDefsByName", "n/a", name);
+            List<WorkflowDef> defs = new ArrayList<>();
+            for (Row row : resultSet) {
+                WorkflowDef def =
+                        readValue(row.getString(WORKFLOW_DEFINITION_KEY), WorkflowDef.class);
+                if (def != null) {
+                    defs.add(def);
+                }
             }
-            return rows.stream()
-                    .map(
-                            row ->
-                                    readValue(
-                                            row.getString(WORKFLOW_DEFINITION_KEY),
-                                            WorkflowDef.class))
-                    .collect(Collectors.toList());
+            defs.sort(Comparator.comparingInt(WorkflowDef::getVersion));
+            return defs;
         } catch (DriverException e) {
-            Monitors.error(CLASS_NAME, "getAllWorkflowDefVersions");
+            Monitors.error(CLASS_NAME, "getWorkflowDefsByName");
             String errorMsg = String.format("Failed to get workflows defs for : %s", name);
             LOGGER.error(errorMsg, e);
             throw new TransientException(errorMsg, e);

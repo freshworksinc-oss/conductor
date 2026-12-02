@@ -169,6 +169,11 @@ public class CacheableMetadataDAO
     }
 
     @Override
+    public List<WorkflowDef> getWorkflowDefsByName(String name) {
+        return scyllaMetadataDAO.getWorkflowDefsByName(name);
+    }
+
+    @Override
     public Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions() {
         return scyllaMetadataDAO.getWorkflowNamesAndVersions();
     }

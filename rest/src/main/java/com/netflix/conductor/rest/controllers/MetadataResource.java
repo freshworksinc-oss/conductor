@@ -95,13 +95,24 @@ public class MetadataResource {
     @GetMapping("/workflow")
     public List<WorkflowDef> getAll(
             @RequestParam(value = "classifier", required = false) String classifier,
-            @RequestParam(value = "short", required = false) Boolean shortList) {
-        // short=true (sent by the UI for its definitions list): the latest version of each
-        // workflow instead of every version of every workflow.
-        List<WorkflowDef> allWorkflows =
-                Boolean.TRUE.equals(shortList)
-                        ? metadataService.getWorkflowDefsLatestVersions()
-                        : metadataService.getWorkflowDefs();
+            @RequestParam(value = "short", required = false) Boolean shortList,
+            @RequestParam(value = "name", required = false) String name) {
+        List<WorkflowDef> allWorkflows;
+        if (name != null && !name.isBlank()) {
+            // name=X (sent by the UI's definition editor for its version list): the versions of
+            // that one workflow, read by name, instead of every version of every workflow.
+            allWorkflows = metadataService.getWorkflowDefsByName(name.trim());
+            if (Boolean.TRUE.equals(shortList) && !allWorkflows.isEmpty()) {
+                allWorkflows = List.of(allWorkflows.get(allWorkflows.size() - 1));
+            }
+        } else {
+            // short=true (sent by the UI for its definitions list): the latest version of each
+            // workflow instead of every version of every workflow.
+            allWorkflows =
+                    Boolean.TRUE.equals(shortList)
+                            ? metadataService.getWorkflowDefsLatestVersions()
+                            : metadataService.getWorkflowDefs();
+        }
         // Optional classifier filter powering e.g. agent def vs workflow def views. The
         // classifier is derived from each def's metadata map: "workflow" matches untagged
         // (plain) defs; any other value matches the derived tag literally.

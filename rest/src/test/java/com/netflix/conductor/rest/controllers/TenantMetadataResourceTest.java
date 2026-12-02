@@ -31,6 +31,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -147,8 +148,8 @@ public class TenantMetadataResourceTest {
                 .thenReturn(latest);
         when(mockTenantMetadataDAO.getWorkflowDefsByTenant(TENANT_ID)).thenReturn(all);
 
-        assertEquals(latest, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, true));
-        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null));
+        assertEquals(latest, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, true, null));
+        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null, null));
     }
 
     @Test
@@ -160,11 +161,13 @@ public class TenantMetadataResourceTest {
 
         assertEquals(
                 List.of(plain),
-                tenantMetadataResource.getWorkflowDefs(TENANT_ID, "workflow", true));
+                tenantMetadataResource.getWorkflowDefs(TENANT_ID, "workflow", true, null));
         assertEquals(
-                List.of(agent), tenantMetadataResource.getWorkflowDefs(TENANT_ID, " AGENT ", true));
+                List.of(agent),
+                tenantMetadataResource.getWorkflowDefs(TENANT_ID, " AGENT ", true, null));
         assertEquals(
-                List.of(plain, agent), tenantMetadataResource.getWorkflowDefs(TENANT_ID, "", true));
+                List.of(plain, agent),
+                tenantMetadataResource.getWorkflowDefs(TENANT_ID, "", true, null));
     }
 
     // ---- /workflow/latest-versions: same contract as /api/metadata ----
@@ -246,5 +249,34 @@ public class TenantMetadataResourceTest {
         assertEquals(List.of(agent), agents.getResults());
         verify(mockTenantMetadataDAO, never())
                 .searchWorkflowDefsLatestVersionsByTenant(any(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    public void testGetWorkflowDefsWithNameReadsOnlyThatWorkflow() {
+        WorkflowDef v1 = new WorkflowDef();
+        v1.setName("w");
+        v1.setVersion(1);
+        WorkflowDef v2 = new WorkflowDef();
+        v2.setName("w");
+        v2.setVersion(2);
+        when(mockTenantMetadataDAO.getWorkflowDefsByNameAndTenant(TENANT_ID, "w"))
+                .thenReturn(List.of(v1, v2));
+
+        assertEquals(
+                List.of(v1, v2),
+                tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null, "w"));
+        assertEquals(
+                List.of(v2), tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, true, "w"));
+        verify(mockTenantMetadataDAO, never()).getWorkflowDefsByTenant(anyString());
+        verify(mockTenantMetadataDAO, never()).getWorkflowDefsLatestVersionsByTenant(anyString());
+    }
+
+    @Test
+    public void testGetWorkflowDefsWithoutNameListsTheTenantsDefinitions() {
+        List<WorkflowDef> all = List.of(new WorkflowDef());
+        when(mockTenantMetadataDAO.getWorkflowDefsByTenant(TENANT_ID)).thenReturn(all);
+
+        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null, null));
+        assertEquals(all, tenantMetadataResource.getWorkflowDefs(TENANT_ID, null, null, " "));
     }
 }

@@ -93,6 +93,22 @@ public class DaoTenantMetadataDAOTest {
     }
 
     @Test
+    public void listsOneNamesVersionsOwnedByTheTenantWithoutReadingEverything() {
+        when(metadataDAO.getWorkflowDefsByName("b_flow"))
+                .thenReturn(
+                        List.of(
+                                wf("b_flow", 2, "fs"),
+                                wf("b_flow", 1, "fs"),
+                                wf("b_flow", 3, "other")));
+
+        List<WorkflowDef> defs = dao.getWorkflowDefsByNameAndTenant("fs", "b_flow");
+
+        assertEquals(List.of(1, 2), defs.stream().map(WorkflowDef::getVersion).toList());
+        assertTrue(dao.getWorkflowDefsByNameAndTenant("other_tenant", "b_flow").isEmpty());
+        org.mockito.Mockito.verify(metadataDAO, org.mockito.Mockito.never()).getAllWorkflowDefs();
+    }
+
+    @Test
     public void listsOnlyTheTenantsDefinitionsSortedByNameAndVersion() {
         givenWorkflows(
                 wf("b_flow", 2, "fs"),

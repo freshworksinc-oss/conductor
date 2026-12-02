@@ -35,6 +35,16 @@ public interface TenantMetadataDAO {
     /** All versions of the tenant's workflow definitions, ordered by name and version. */
     List<WorkflowDef> getWorkflowDefsByTenant(String tenantId);
 
+    /**
+     * The tenant's versions of one workflow definition, ordered by version. Implementations should
+     * override this with a lookup on the name instead of listing all of the tenant's definitions.
+     */
+    default List<WorkflowDef> getWorkflowDefsByNameAndTenant(String tenantId, String name) {
+        return getWorkflowDefsByTenant(tenantId).stream()
+                .filter(def -> def.getName().equals(name))
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     /** The latest version of each workflow definition owned by the tenant, ordered by name. */
     List<WorkflowDef> getWorkflowDefsLatestVersionsByTenant(String tenantId);
 

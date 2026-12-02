@@ -77,6 +77,14 @@ public class DaoTenantMetadataDAO implements TenantMetadataDAO {
     }
 
     @Override
+    public List<WorkflowDef> getWorkflowDefsByNameAndTenant(String tenantId, String name) {
+        // the same per-definition ownership rule as getWorkflowDefsByTenant, on one name's versions
+        return owned(tenantId, metadataDAO.getWorkflowDefsByName(name)).stream()
+                .sorted(BY_NAME_THEN_VERSION)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<WorkflowDef> getWorkflowDefsLatestVersionsByTenant(String tenantId) {
         if (ownerScoped != null) {
             return tenantId == null

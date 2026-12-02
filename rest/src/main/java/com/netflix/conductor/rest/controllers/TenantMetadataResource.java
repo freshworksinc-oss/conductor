@@ -51,13 +51,24 @@ public class TenantMetadataResource {
     public List<WorkflowDef> getWorkflowDefs(
             @RequestHeader("X-Tenant-ID") String tenantId,
             @RequestParam(value = "classifier", required = false) String classifier,
-            @RequestParam(value = "short", required = false) Boolean shortList) {
-        // short=true (the UI's definitions list): latest versions only, as
-        // /workflow/latest-versions
-        List<WorkflowDef> defs =
-                Boolean.TRUE.equals(shortList)
-                        ? tenantMetadataDAO.getWorkflowDefsLatestVersionsByTenant(tenantId)
-                        : tenantMetadataDAO.getWorkflowDefsByTenant(tenantId);
+            @RequestParam(value = "short", required = false) Boolean shortList,
+            @RequestParam(value = "name", required = false) String name) {
+        List<WorkflowDef> defs;
+        if (name != null && !name.isBlank()) {
+            // name=X (the UI's definition editor, for its version list): that one workflow's
+            // versions, read by name, instead of every definition of the tenant
+            defs = tenantMetadataDAO.getWorkflowDefsByNameAndTenant(tenantId, name.trim());
+            if (Boolean.TRUE.equals(shortList) && !defs.isEmpty()) {
+                defs = List.of(defs.get(defs.size() - 1));
+            }
+        } else {
+            // short=true (the UI's definitions list): latest versions only, as
+            // /workflow/latest-versions
+            defs =
+                    Boolean.TRUE.equals(shortList)
+                            ? tenantMetadataDAO.getWorkflowDefsLatestVersionsByTenant(tenantId)
+                            : tenantMetadataDAO.getWorkflowDefsByTenant(tenantId);
+        }
         // Same classifier filter as /api/metadata/workflow (agent vs workflow views): "workflow"
         // matches untagged defs, any other value the derived tag literally.
         if (classifier == null || classifier.isBlank()) {

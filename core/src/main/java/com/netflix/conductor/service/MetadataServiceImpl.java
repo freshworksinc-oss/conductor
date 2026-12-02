@@ -192,6 +192,11 @@ public class MetadataServiceImpl implements MetadataService {
         return metadataDAO.getAllWorkflowDefs();
     }
 
+    @Override
+    public List<WorkflowDef> getWorkflowDefsByName(String name) {
+        return metadataDAO.getWorkflowDefsByName(name);
+    }
+
     public void registerWorkflowDef(WorkflowDef workflowDef) {
         workflowDef.setCreateTime(System.currentTimeMillis());
         metadataDAO.createWorkflowDef(workflowDef);

@@ -98,6 +98,13 @@ public interface MetadataService {
     List<WorkflowDef> getWorkflowDefs();
 
     /**
+     * @param name workflow name
+     * @return every version of that workflow definition, sorted by version; empty when unknown
+     */
+    List<WorkflowDef> getWorkflowDefsByName(
+            @NotEmpty(message = "Workflow name cannot be null or empty") String name);
+
+    /**
      * @return Returns workflow names and versions only (no definition bodies)
      */
     Map<String, ? extends Iterable<WorkflowDefSummary>> getWorkflowNamesAndVersions();

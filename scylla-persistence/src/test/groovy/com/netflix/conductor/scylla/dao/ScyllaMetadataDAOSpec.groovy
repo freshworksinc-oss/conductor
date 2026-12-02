@@ -85,6 +85,26 @@ class ScyllaMetadataDAOSpec extends ScyllaSpec {
         defOptional.empty
     }
 
+    def "getWorkflowDefsByName reads only that name's versions, sorted by version"() {
+        given:
+        [3, 1, 2].each { v ->
+            def def_ = new WorkflowDef(name: "by_name_wf", version: v, ownerEmail: "test@junit.com")
+            metadataDAO.createWorkflowDef(def_)
+        }
+        metadataDAO.createWorkflowDef(
+                new WorkflowDef(name: "by_name_other_wf", version: 1, ownerEmail: "test@junit.com"))
+
+        when:
+        def defs = metadataDAO.getWorkflowDefsByName("by_name_wf")
+
+        then:
+        defs*.name == ["by_name_wf", "by_name_wf", "by_name_wf"]
+        defs*.version == [1, 2, 3]
+
+        and: 'an unknown name is an empty list, not null'
+        metadataDAO.getWorkflowDefsByName("by_name_missing_wf") == []
+    }
+
     def "CRUD on TaskDef"() {
         given:
         String task1Name = "task1"

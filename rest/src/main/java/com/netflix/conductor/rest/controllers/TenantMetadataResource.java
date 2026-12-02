@@ -44,7 +44,18 @@ public class TenantMetadataResource {
     @GetMapping("/workflow")
     public List<WorkflowDef> getWorkflowDefs(
             @RequestHeader("X-Tenant-ID") String tenantId,
-            @RequestParam(value = "short", required = false) Boolean shortList) {
+            @RequestParam(value = "short", required = false) Boolean shortList,
+            @RequestParam(value = "name", required = false) String name) {
+        if (name != null && !name.isBlank()) {
+            // name=X (the UI's definition editor, for its version list): that one workflow's
+            // versions, read by name, instead of every definition of the tenant
+            List<WorkflowDef> defs =
+                    tenantMetadataDAO.getWorkflowDefsByNameAndTenant(tenantId, name.trim());
+            if (Boolean.TRUE.equals(shortList) && !defs.isEmpty()) {
+                return List.of(defs.get(defs.size() - 1));
+            }
+            return defs;
+        }
         // short=true (the UI's definitions list): latest versions only, as
         // /workflow/latest-versions
         if (Boolean.TRUE.equals(shortList)) {

@@ -123,7 +123,7 @@ public class MetadataResourceTest {
         listOfWorkflowDef.add(workflowDef);
 
         when(mockMetadataService.getWorkflowDefs()).thenReturn(listOfWorkflowDef);
-        assertEquals(listOfWorkflowDef, metadataResource.getAll(null, null));
+        assertEquals(listOfWorkflowDef, metadataResource.getAll(null, null, null));
     }
 
     @Test
@@ -144,9 +144,9 @@ public class MetadataResourceTest {
         listOfWorkflowDef.add(agentDef);
 
         when(mockMetadataService.getWorkflowDefs()).thenReturn(listOfWorkflowDef);
-        assertEquals(List.of(agentDef), metadataResource.getAll("agent", null));
-        assertEquals(List.of(plainDef), metadataResource.getAll("workflow", null));
-        assertEquals(listOfWorkflowDef, metadataResource.getAll(" ", null));
+        assertEquals(List.of(agentDef), metadataResource.getAll("agent", null, null));
+        assertEquals(List.of(plainDef), metadataResource.getAll("workflow", null, null));
+        assertEquals(listOfWorkflowDef, metadataResource.getAll(" ", null, null));
     }
 
     @Test
@@ -375,10 +375,45 @@ public class MetadataResourceTest {
         latest.setVersion(7);
         when(mockMetadataService.getWorkflowDefsLatestVersions()).thenReturn(List.of(latest));
 
-        List<WorkflowDef> result = metadataResource.getAll(null, true);
+        List<WorkflowDef> result = metadataResource.getAll(null, true, null);
 
         assertEquals(List.of(latest), result);
         org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
                 .getWorkflowDefs();
+    }
+
+    @Test
+    public void getAllWithNameReadsOnlyThatWorkflow() {
+        WorkflowDef v1 = new WorkflowDef();
+        v1.setName("w");
+        v1.setVersion(1);
+        WorkflowDef v2 = new WorkflowDef();
+        v2.setName("w");
+        v2.setVersion(2);
+        when(mockMetadataService.getWorkflowDefsByName("w")).thenReturn(List.of(v1, v2));
+
+        assertEquals(List.of(v1, v2), metadataResource.getAll(null, null, "w"));
+        assertEquals(List.of(v2), metadataResource.getAll(null, true, "w"));
+        org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
+                .getWorkflowDefs();
+        org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
+                .getWorkflowDefsLatestVersions();
+    }
+
+    @Test
+    public void getAllWithUnknownNameIsEmpty() {
+        when(mockMetadataService.getWorkflowDefsByName("missing")).thenReturn(List.of());
+
+        assertEquals(List.of(), metadataResource.getAll(null, true, "missing"));
+    }
+
+    @Test
+    public void getAllWithBlankNameListsEverything() {
+        List<WorkflowDef> all = List.of(new WorkflowDef());
+        when(mockMetadataService.getWorkflowDefs()).thenReturn(all);
+
+        assertEquals(all, metadataResource.getAll(null, null, " "));
+        org.mockito.Mockito.verify(mockMetadataService, org.mockito.Mockito.never())
+                .getWorkflowDefsByName(org.mockito.ArgumentMatchers.anyString());
     }
 }

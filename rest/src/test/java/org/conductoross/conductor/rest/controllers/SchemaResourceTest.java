@@ -24,8 +24,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -66,7 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * server wants a list reaches a live 500 while every unit test below the controller passes.
  *
  * <p>The coercion this relies on is configured on the shipped server by {@code
- * spring.jackson.deserialization.accept-single-value-as-array} in the server module's {@code
+ * spring.jackson2.deserialization.accept-single-value-as-array} in the server module's {@code
  * application.properties}, which is not on this module's classpath, so the property is restated
  * here. That means this class proves the contract holds <em>given</em> the setting, not that the
  * setting ships: deleting it from {@code application.properties} would leave these tests green.
@@ -84,7 +84,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RunWith(SpringRunner.class)
 @SpringBootTest(
         classes = SchemaResourceTest.TestConfig.class,
-        properties = "spring.jackson.deserialization.accept-single-value-as-array=true")
+        properties = {
+            "spring.jackson2.deserialization.accept-single-value-as-array=true",
+            "spring.http.converters.preferred-json-mapper=jackson2"
+        })
 @AutoConfigureMockMvc
 public class SchemaResourceTest {
 

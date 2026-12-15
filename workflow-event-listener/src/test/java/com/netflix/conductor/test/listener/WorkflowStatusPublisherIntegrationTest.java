@@ -29,9 +29,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit4.SpringRunner;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -78,7 +78,7 @@ public class WorkflowStatusPublisherIntegrationTest {
 
     // Redis-only context has no SQL persistence module; satisfy TenantMetadataConfiguration
     // without changing production wiring (same as pre-upgrade staging).
-    @MockBean private DataSource dataSource;
+    @MockitoBean private DataSource dataSource;
 
     private static GenericContainer<?> redis;
 

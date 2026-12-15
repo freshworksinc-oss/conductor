@@ -19,7 +19,7 @@ dependencies {
     implementation "com.fasterxml.jackson.core:jackson-core"
 
     compileOnly 'org.springframework.boot:spring-boot-starter'
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
 
     testImplementation project(':conductor-server')
     testImplementation "org.apache.groovy:groovy-all:${revGroovy}"
@@ -28,7 +28,7 @@ dependencies {
 
     implementation "org.springframework.boot:spring-boot-starter-log4j2"
     testImplementation 'org.springframework.retry:spring-retry'
-    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     implementation "io.orkes.queues:orkes-conductor-queues:${revOrkesQueues}"
     testImplementation project(':conductor-test-util').sourceSets.test.output

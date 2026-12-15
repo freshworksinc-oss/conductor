@@ -48,6 +48,6 @@ public class ShippedJacksonPropertiesTest {
                 "true",
                 shipped()
                         .getProperty(
-                                "spring.jackson.deserialization.accept-single-value-as-array"));
+                                "spring.jackson2.deserialization.accept-single-value-as-array"));
     }
 }

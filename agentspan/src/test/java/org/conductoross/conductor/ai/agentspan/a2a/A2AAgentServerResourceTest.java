@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -141,7 +142,10 @@ class A2AAgentServerResourceTest {
         JsonNode fakeResult = objectMapper.createObjectNode().put("ok", true);
         when(facade.dispatch(eq("greeter"), any())).thenReturn(ResponseEntity.ok(fakeResult));
 
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(resource).build();
+        MockMvc mvc =
+                MockMvcBuilders.standaloneSetup(resource)
+                        .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+                        .build();
         mvc.perform(
                         post("/api/a2a/agent/greeter/rpc")
                                 .contentType(MediaType.APPLICATION_JSON)

@@ -7,7 +7,7 @@ dependencies {
 
     compileOnly 'org.springframework.boot:spring-boot-starter'
     compileOnly 'org.springframework.boot:spring-boot-test'
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
     compileOnly "org.springframework:spring-web"
 
     implementation "org.apache.commons:commons-lang3:"
@@ -16,7 +16,7 @@ dependencies {
     implementation "io.reactivex:rxjava:${revRxJava}"
     implementation "org.apache.kafka:kafka-clients:${revKafka}"
 
-    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     testImplementation "org.apache.groovy:groovy-all:${revGroovy}"
     testImplementation "org.spockframework:spock-core:${revSpock}"

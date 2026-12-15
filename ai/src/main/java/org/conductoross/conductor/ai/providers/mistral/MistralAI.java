@@ -122,7 +122,7 @@ public class MistralAI implements AIModel {
                         ? httpClient.newBuilder().readTimeout(config.getTimeout()).build()
                         : httpClient;
         var factory =
-                new org.springframework.http.client.OkHttp3ClientHttpRequestFactory(effective);
+                new org.conductoross.conductor.ai.http.OkHttpClientHttpRequestFactory(effective);
         // Needs accept-encoding headers
         // https://github.com/spring-projects/spring-ai/issues/372
         return MistralAiApi.builder()

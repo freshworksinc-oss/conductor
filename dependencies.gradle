@@ -32,7 +32,7 @@ ext {
     revGuava = '33.7.2-jre'
     revHamcrestAllMatchers = '1.8'
     revHealth = '1.1.4'
-    revPostgres = '42.7.14'
+    revPostgres = '42.7.15'
 
     // -----------------------------------------------------------------
     // PINNED DEPENDENCIES — do not upgrade without reading the notes.
@@ -75,10 +75,11 @@ ext {
     revSpotifyCompletableFutures = '0.3.3'
     revTestContainer = '1.21.4'
     revFasterXml = '2.15.3'
-    // amqp-client is BOM-managed (rabbit-amqp-client.version); the Spring Boot 3.5 BOM pins 5.25.0,
-    // which carries CVE-2026-63337 / CVE-2026-69219 / CVE-2026-69220. 5.35.0 clears all three.
+    // amqp-client is BOM-managed (rabbitmq-client.version on Boot 4; it was rabbit-amqp-client.version on
+    // Boot 3.x). The older BOM pins carried CVE-2026-63337 / CVE-2026-69219 / CVE-2026-69220, and 5.35.0+
+    // clears all three.
     // The override that actually forces this into the shaded jar lives in springboot-bom-overrides.gradle.
-    revAmqpClient = '5.37.0'
+    revAmqpClient = '5.38.0'
     revKafka = '4.4.0'
     // Aligned with the Spring Boot 4.2 BOM. (1.15.12 was the CVE-2026-40983 / CVE-2026-40984 floor on Boot 3.5;
     // Boot 4's metrics auto-configuration needs 1.17+ APIs, so the 1.15 line can no longer be used.)
@@ -111,7 +112,7 @@ ext {
     revSpringAI = '1.1.6'
     revJSonSchemaValidator  = '1.0.73'
     mongodb = '4.11.0'
-    revMongodbDriver = '5.13.0'
+    revMongodbDriver = '5.15.0'
     pgVector = '0.1.4'
     sqliteJdbc = '3.49.0.0'
     // Security: mcp-core 1.0.0 GHSA / CVE in RapidFort; 1.1.5 is the minimum patched 1.x line.
@@ -120,7 +121,7 @@ ext {
     pinecone = '3.0.0'
     revFlexmark = '0.64.8'
     // RapidFort: GHSA-rcgg-9c38-7xpx / GHSA-ccrj-gw8r-854m — minimum 1.62.0 / 1.67.0 on api.
-    revOpenTelemetryApi = '1.67.0'
+    revOpenTelemetryApi = '1.69.0'
     // OpenSearch 2.x client line; opensearch-common CVE-2025-9624 fixed in 2.19.4+; GHSA-68xw-fqpj-h922 fixed in 2.19.7.
     revOpenSearch2Client = '2.19.7'
     // opensearch-java is versioned separately from the server/REST clients and has no 2.19.4.

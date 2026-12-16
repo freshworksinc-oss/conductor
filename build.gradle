@@ -63,7 +63,7 @@ allprojects {
                 // Compat: align all com.fasterxml.jackson.* to the same version — mixed versions cause ClassNotFoundException
                 if (details.requested.group.startsWith('com.fasterxml.jackson.')) {
                     // jackson-annotations is published without patch versions since 2.20 (2.21, not 2.21.x).
-                    details.useVersion(details.requested.name == 'jackson-annotations' ? "2.21" : "2.21.8")
+                    details.useVersion(details.requested.name == 'jackson-annotations' ? "2.21" : "2.21.9")
                 }
                 // Compat: Spring Boot 3.5 requires HttpClient 5.4+ for TlsSocketStrategy.
                 if (details.requested.group == 'org.apache.httpcomponents.client5'
@@ -75,7 +75,11 @@ allprojects {
                     details.useVersion '1.86'
                 }
                 if (details.requested.group == 'org.xerial.snappy' && details.requested.name == 'snappy-java') {
-                    details.useVersion '1.1.10.9'
+                    details.useVersion '1.1.10.10'
+                }
+                // Security: kafka-clients pulls zstd-jni 1.5.7-17 (Critical CVE-2026-150714), fixed only in 1.6.0-2.
+                if (details.requested.group == 'com.github.luben' && details.requested.name == 'zstd-jni') {
+                    details.useVersion '1.6.0-2'
                 }
                 if (details.requested.group == 'org.jsoup') {
                     details.useVersion '1.23.2'

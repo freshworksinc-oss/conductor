@@ -1,7 +1,12 @@
 #
 # conductor:ui - Conductor UI (legacy ui/, tenant)
 #
-FROM node:20-alpine
+# Base image: Freshworks RapidFort-curated Node 22 on Alpine 3.21 (non-FIPS) from the internal ECR; OS patches
+# come from the curated image. The build host must be logged in first (the Jenkins job does this):
+#   aws ecr get-login-password --region us-east-1 | podman login --username AWS --password-stdin 396420358689.dkr.ecr.us-east-1.amazonaws.com
+# Use ...alpine3.21-fips-rfcurated-latest for FIPS. Alpine is kept on purpose: the infra Dockerfile on top
+# uses Alpine addgroup/adduser. There is no curated Node 20; the previous base was node:20-alpine.
+FROM 396420358689.dkr.ecr.us-east-1.amazonaws.com/rfcurated:node-22.24.0-alpine3.21-rfcurated-latest
 LABEL maintainer="Freshworks <search-team@freshworks.com>"
 
 # Install the required packages for the node build

@@ -21,7 +21,12 @@
 
 # Must be declared before any FROM to use in later FROM lines (runtime stage).
 ARG NODE_IMAGE=node:22-bookworm
-ARG NGINX_RUNTIME_IMAGE=nginx:stable-alpine-slim
+# Runtime base: Freshworks RapidFort-curated nginx 1.30 (stable line, same as the previous nginx:stable-alpine-slim)
+# on Alpine 3.23, slim, non-FIPS, from the internal ECR. OS patches come from the curated image. The build host
+# must be logged in first (the Jenkins job does this):
+#   aws ecr get-login-password --region us-east-1 | podman login --username AWS --password-stdin 396420358689.dkr.ecr.us-east-1.amazonaws.com
+# For FIPS use nginx-1.30.9-alpine3.23-slim-fips-rfcurated-latest.
+ARG NGINX_RUNTIME_IMAGE=396420358689.dkr.ecr.us-east-1.amazonaws.com/rfcurated:nginx-1.30.9-alpine3.23-slim-rfcurated-latest
 
 # ===========================================================================================================
 # 0. Build stage (discarded — not present in the runtime image)
@@ -48,22 +53,8 @@ RUN pnpm install --frozen-lockfile && \
 FROM ${NGINX_RUNTIME_IMAGE}
 LABEL maintainer="Freshworks <search-team@freshworks.com>"
 
-# Alpine busybox 1.38.0-r0+ fixes CVE-2026-26157, CVE-2026-26158, CVE-2026-29004 (RapidFort).
-# Rebuild with: docker build --pull -f docker/ui-next/Dockerfile .
-RUN apk update \
-    && apk upgrade --no-cache \
-    && apk add --no-cache --upgrade \
-        busybox \
-        nginx \
-        pcre2 \
-        zlib \
-        libcrypto3 \
-        libssl3 \
-    && busybox_ver="$(apk info -v busybox 2>/dev/null | head -1 | sed 's/^busybox-//')" \
-    && if apk version -t '<<' "${busybox_ver}" '1.38.0-r0'; then \
-         echo "busybox ${busybox_ver} is below 1.38.0-r0; use docker build --pull or bump NGINX_RUNTIME_IMAGE" >&2; \
-         exit 1; \
-       fi
+# No apk upgrade here: the curated base already carries the OS patches (busybox, libcrypto3, zlib, pcre2, ...).
+# An upgrade would pull uncurated packages over them.
 
 # Upstream conductor server for /api and /actuator; override at runtime.
 ENV WF_SERVER=http://conductor-server:8080

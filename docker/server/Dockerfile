@@ -12,8 +12,17 @@
 # The bundled UI is the Freshworks customized React app in ui/ (not upstream ui-next).
 #
 
-# Must be declared before any FROM to use in a later FROM (ui-builder).
+# Must be declared before any FROM to use in a later FROM (ui-builder / final stage).
 ARG NODE_IMAGE=node:20-bookworm
+# Runtime base image. Defaults to public Debian so GitHub Actions, docker-compose and local builds work
+# without any registry login. The Freshworks Jenkins build passes the RapidFort-curated Corretto 21 on
+# Debian 13 (non-FIPS) from the internal ECR instead, together with CURATED_BASE=true:
+#   --build-arg RUNTIME_IMAGE=396420358689.dkr.ecr.us-east-1.amazonaws.com/rfcurated:jdk-corretto-21.0.13-trixie-rfcurated-latest
+#   --build-arg CURATED_BASE=true
+# That build host must first run:
+#   aws ecr get-login-password --region us-east-1 | podman login --username AWS --password-stdin 396420358689.dkr.ecr.us-east-1.amazonaws.com
+# For FIPS use the tag jdk-corretto-21.0.13-trixie-fips-rfcurated-latest.
+ARG RUNTIME_IMAGE=debian:stable-slim
 
 # ===========================================================================================================
 # 0. Builder stage
@@ -78,15 +87,24 @@ RUN if [ "$SKIP_UI" = "true" ]; then \
 # ===========================================================================================================
 # 2. Final stage
 # ===========================================================================================================
-FROM debian:stable-slim
+FROM ${RUNTIME_IMAGE}
+
+# CURATED_BASE=true: the base already ships Java 21 (Corretto) and carries the OS/Java patches, so install
+# only nginx, curl and CA certificates and skip "apt-get upgrade" (it would pull uncurated packages over
+# the curated ones). Default (false): public Debian, install the JRE and upgrade as before.
+ARG CURATED_BASE=false
 
 LABEL maintainer="Orkes OSS <oss@orkes.io>"
 
-# Install runtime packages, then upgrade to pick up Debian security fixes (curl, JRE, zlib, …).
-# Rebuild with: docker build --pull -f docker/server/Dockerfile .
+# Stay root for the install; the deployment image (ceapps-infra-templates) sets the non-root USER.
+USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-21-jre-headless nginx curl ca-certificates \
-    && apt-get upgrade -y --no-install-recommends \
+    && if [ "$CURATED_BASE" = "true" ]; then \
+         apt-get install -y --no-install-recommends nginx curl ca-certificates; \
+       else \
+         apt-get install -y --no-install-recommends openjdk-21-jre-headless nginx curl ca-certificates \
+         && apt-get upgrade -y --no-install-recommends; \
+       fi \
     && rm -f /etc/nginx/sites-enabled/default \
     && rm -rf /var/lib/apt/lists/*
 

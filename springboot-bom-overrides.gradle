@@ -30,6 +30,9 @@ ext['mongodb.version'] = revMongodbDriver
 // Keep every opentelemetry-* artifact on one version: build.gradle forces opentelemetry-api to
 // revOpenTelemetryApi, and mixing api 1.69 with BOM-managed context/sdk 1.68 risks NoSuchMethodError.
 ext['opentelemetry.version'] = revOpenTelemetryApi
+// Jackson 3 (tools.jackson) arrives only via Boot 4; 3.1.8 -> 3.1.10 clears CVE-2026-142546 / CVE-2026-142547.
+// Conductor itself stays on Jackson 2 (see build.gradle and spring-boot-jackson2).
+ext['jackson-bom.version'] = '3.1.10'
 // The Spring Boot BOM manages com.rabbitmq:amqp-client (property renamed to rabbitmq-client.version
 // in Boot 4; the old rabbit-amqp-client.version name is silently ignored). This property is what
 // actually forces revAmqpClient into the shaded jar — the amqp module's explicit version is

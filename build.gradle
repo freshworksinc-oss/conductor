@@ -63,7 +63,7 @@ allprojects {
                 // Compat: align all com.fasterxml.jackson.* to the same version — mixed versions cause ClassNotFoundException
                 if (details.requested.group.startsWith('com.fasterxml.jackson.')) {
                     // jackson-annotations is published without patch versions since 2.20 (2.21, not 2.21.x).
-                    details.useVersion(details.requested.name == 'jackson-annotations' ? "2.21" : "2.21.9")
+                    details.useVersion(details.requested.name == 'jackson-annotations' ? "2.21" : "2.21.10")
                 }
                 // Compat: Spring Boot 3.5 requires HttpClient 5.4+ for TlsSocketStrategy.
                 if (details.requested.group == 'org.apache.httpcomponents.client5'

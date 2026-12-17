@@ -81,6 +81,19 @@ allprojects {
                 if (details.requested.group == 'com.github.luben' && details.requested.name == 'zstd-jni') {
                     details.useVersion '1.6.0-2'
                 }
+                // Security (FedRAMP rescan 2026-12-17): transitive jars with fixed versions available.
+                // google-api-client (GHSA-m4gc-hcgx-wmc7, Critical) arrives via the Google Cloud libraries.
+                if (details.requested.group == 'com.google.api-client' && details.requested.name == 'google-api-client') {
+                    details.useVersion '2.9.2'
+                }
+                // conscrypt (CVE-2026-132784, High) arrives via Google libraries.
+                if (details.requested.group == 'org.conscrypt' && details.requested.name == 'conscrypt-openjdk-uber') {
+                    details.useVersion '2.10.0'
+                }
+                // jcodings (GHSA-jwmh-hw8c-qhhg, High) arrives via jackson-jq -> joni; backs JQ regex support.
+                if (details.requested.group == 'org.jruby.jcodings' && details.requested.name == 'jcodings') {
+                    details.useVersion '1.0.65'
+                }
                 if (details.requested.group == 'org.jsoup') {
                     details.useVersion '1.23.2'
                 }

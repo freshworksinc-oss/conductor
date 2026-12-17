@@ -113,7 +113,7 @@ public class CohereAI implements AIModel {
                         ? httpClient.newBuilder().readTimeout(config.getTimeout()).build()
                         : httpClient;
         var factory =
-                new org.springframework.http.client.OkHttp3ClientHttpRequestFactory(effective);
+                new org.conductoross.conductor.ai.http.OkHttpClientHttpRequestFactory(effective);
         CohereApi.Builder builder =
                 CohereApi.builder()
                         .apiKey(config.getApiKey())

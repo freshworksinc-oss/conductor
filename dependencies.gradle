@@ -32,7 +32,7 @@ ext {
     revGuava = '33.7.2-jre'
     revHamcrestAllMatchers = '1.8'
     revHealth = '1.1.4'
-    revPostgres = '42.7.14'
+    revPostgres = '42.7.15'
 
     // -----------------------------------------------------------------
     // PINNED DEPENDENCIES — do not upgrade without reading the notes.
@@ -63,7 +63,7 @@ ext {
     revJq = '0.0.13'
     revJsr311Api = '1.1.1'
     revMockServerClient = '5.12.0'
-    revSpringDoc = '2.8.6'
+    revSpringDoc = '3.1.1'
     revOrkesQueues = '2.0.0.rc3'
     revPowerMock = '2.0.9'
     revProtogenAnnotations = '1.0.0'
@@ -75,27 +75,28 @@ ext {
     revSpotifyCompletableFutures = '0.3.3'
     revTestContainer = '1.21.4'
     revFasterXml = '2.15.3'
-    // amqp-client is BOM-managed (rabbit-amqp-client.version); the Spring Boot 3.5 BOM pins 5.25.0,
-    // which carries CVE-2026-63337 / CVE-2026-69219 / CVE-2026-69220. 5.35.0 clears all three.
+    // amqp-client is BOM-managed (rabbitmq-client.version on Boot 4; it was rabbit-amqp-client.version on
+    // Boot 3.x). The older BOM pins carried CVE-2026-63337 / CVE-2026-69219 / CVE-2026-69220, and 5.35.0+
+    // clears all three.
     // The override that actually forces this into the shaded jar lives in springboot-bom-overrides.gradle.
-    revAmqpClient = '5.37.0'
-    revKafka = '3.9.2'
-    // micrometer-core carries CVE-2026-40983 / CVE-2026-40984, fixed in 1.15.12.
-    revMicrometer = '1.15.12'
+    revAmqpClient = '5.38.0'
+    revKafka = '4.4.0'
+    // Aligned with the Spring Boot 4.2 BOM. (1.15.12 was the CVE-2026-40983 / CVE-2026-40984 floor on Boot 3.5;
+    // Boot 4's metrics auto-configuration needs 1.17+ APIs, so the 1.15 line can no longer be used.)
+    revMicrometer = '1.18.0'
     // Registry artifacts (otlp / cloudwatch2 / azure-monitor / prometheus) track revMicrometer.
-    // They MUST stay on 1.15.x: Spring Boot 3.5's OTLP metrics auto-configuration
-    // (OtlpMetricsExportAutoConfiguration) calls OtlpMeterRegistry.builder(...), a class that only
-    // exists from micrometer-registry-otlp 1.15.0. On 1.14.6 the server crashes at startup with
-    // NoClassDefFoundError: OtlpMeterRegistry$Builder whenever
+    // They must stay on the same line as the Spring Boot BOM's Micrometer: Boot's OTLP metrics
+    // auto-configuration (OtlpMetricsExportAutoConfiguration) calls OtlpMeterRegistry.builder(...),
+    // which a mismatched registry version does not have, so the server crashes at startup whenever
     // management.otlp.metrics.export.enabled=true (#1534).
-    revMicrometerRegistry = '1.15.12'
-    // PINNED (#1534, #964): micrometer-registry-otlp 1.15.x requests opentelemetry-proto
-    // 1.5.0-alpha, whose generated code requires protobuf-java 4.x (com.google.protobuf.
-    // RuntimeVersion). protobuf-java is pinned to 3.x (#964, GraalVM polyglot). Forcing
-    // opentelemetry-proto back to 1.3.2-alpha (protobuf 3.x, GeneratedMessageV3) keeps the 3.x
-    // stack intact: micrometer 1.15's OTLP serializer references only metrics/common/resource proto
-    // messages, all present in 1.3.2-alpha — the sole delta between 1.3.2 and 1.5.0 is profiling
-    // classes micrometer never touches. Forced in build.gradle's resolutionStrategy.eachDependency.
+    revMicrometerRegistry = '1.18.0'
+    // PINNED (#1534, #964): micrometer-registry-otlp requests a newer opentelemetry-proto whose
+    // generated code requires protobuf-java 4.x (com.google.protobuf.RuntimeVersion). protobuf-java
+    // is pinned to 3.x (#964, GraalVM polyglot). Forcing opentelemetry-proto back to 1.3.2-alpha
+    // (protobuf 3.x, GeneratedMessageV3) keeps the 3.x stack intact: the OTLP serializer references
+    // only metrics/common/resource proto messages, all present in 1.3.2-alpha. Forced in
+    // build.gradle's resolutionStrategy.eachDependency. Re-checked on Micrometer 1.18 only as far as
+    // OtlpMetricsConfigurationTest (the registry bean is created); not against a live collector.
     revOpenTelemetryProto = '1.3.2-alpha'
     revPrometheus = '0.9.0'
     revElasticSearch7 = '7.17.29'
@@ -105,13 +106,13 @@ ext {
     revNatsStreaming = '2.6.5'
     revNats = '2.16.14'
     revStan = '2.2.3'
-    revFlyway = '10.15.2'
+    revFlyway = '12.11.0'
     revConductorClient = '5.0.1'
     revReactor = '1.3.1'
     revSpringAI = '1.1.6'
     revJSonSchemaValidator  = '1.0.73'
     mongodb = '4.11.0'
-    revMongodbDriver = '5.11.1'
+    revMongodbDriver = '5.15.0'
     pgVector = '0.1.4'
     sqliteJdbc = '3.49.0.0'
     // Security: mcp-core 1.0.0 GHSA / CVE in RapidFort; 1.1.5 is the minimum patched 1.x line.
@@ -120,11 +121,11 @@ ext {
     pinecone = '3.0.0'
     revFlexmark = '0.64.8'
     // RapidFort: GHSA-rcgg-9c38-7xpx / GHSA-ccrj-gw8r-854m — minimum 1.62.0 / 1.67.0 on api.
-    revOpenTelemetryApi = '1.67.0'
-    // OpenSearch 2.x client line; opensearch-common CVE-2025-9624 fixed in 2.19.4+.
-    revOpenSearch2Client = '2.19.4'
+    revOpenTelemetryApi = '1.69.0'
+    // OpenSearch 2.x client line; opensearch-common CVE-2025-9624 fixed in 2.19.4+; GHSA-68xw-fqpj-h922 fixed in 2.19.7.
+    revOpenSearch2Client = '2.19.7'
     // opensearch-java is versioned separately from the server/REST clients and has no 2.19.4.
     revOpenSearchJavaClient = '2.18.0'
-    revOpenTelemetryJavaagent = '2.28.0'
+    revOpenTelemetryJavaagent = '2.33.0'
     revPyroscope = '0.14.0'
 }

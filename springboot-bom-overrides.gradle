@@ -16,24 +16,31 @@
 // https://docs.spring.io/spring-boot/3.3/appendix/dependency-versions/properties.html.
 
 // Keep server runtime dependencies on patched versions until the Spring Boot BOM includes them.
-ext['spring-framework.version'] = '6.2.19'
-ext['spring-security.version'] = '6.5.11'
-ext['log4j2.version'] = '2.25.5'
-ext['netty.version'] = '4.1.138.Final'
-ext['spring-retry.version'] = '2.0.13'
 // Bumps the BOM-managed micrometer family (micrometer-core et al.) to the CVE-patched
 // revMicrometer. The registry artifacts are pinned separately to revMicrometerRegistry in
 // server/build.gradle and must NOT be bumped through this property — see dependencies.gradle.
 ext['micrometer.version'] = revMicrometer
-ext['kafka.version'] = '3.9.2'
-// The Spring Boot 3.5 BOM pins com.rabbitmq:amqp-client to 5.25.0, which carries
-// CVE-2026-63337 / CVE-2026-69219 / CVE-2026-69220. This property is what actually forces
-// revAmqpClient (5.35.0) into the shaded jar — the amqp module's explicit version is otherwise
-// overridden back down to the BOM version by the dependency-management plugin.
-ext['rabbit-amqp-client.version'] = revAmqpClient
-// httpcore5 / httpcore5-h2 are BOM-managed at 5.3.6, which carries CVE-2026-54399. 5.4.3 is the
-// latest stable in the 5.4 line (5.5.x is alpha/beta) and clears it. Shared by both artifacts.
-ext['httpcore5.version'] = '5.4.3'
+ext['kafka.version'] = '4.4.0'
+// Patch-level security bumps ahead of the Boot 4.2.0 BOM (FedRAMP rescan 2026-12-15):
+// Tomcat 11.0.27 -> 11.0.29 and Netty 4.2.20 -> 4.2.22 (Tomcat/Netty CVEs).
+ext['tomcat.version'] = '11.0.29'
+ext['netty.version'] = '4.2.22.Final'
+// mongodb-driver-core/bson 5.13.0 -> 5.15.0 (CVE-2026-129932 and related); keep in step with revMongodbDriver.
+ext['mongodb.version'] = revMongodbDriver
+// Keep every opentelemetry-* artifact on one version: build.gradle forces opentelemetry-api to
+// revOpenTelemetryApi, and mixing api 1.69 with BOM-managed context/sdk 1.68 risks NoSuchMethodError.
+ext['opentelemetry.version'] = revOpenTelemetryApi
+// Jackson 3 (tools.jackson) arrives only via Boot 4; 3.1.8 -> 3.1.10 clears CVE-2026-142546 / CVE-2026-142547.
+// Conductor itself stays on Jackson 2 (see build.gradle and spring-boot-jackson2).
+ext['jackson-bom.version'] = '3.1.10'
+// The Spring Boot BOM manages com.rabbitmq:amqp-client (property renamed to rabbitmq-client.version
+// in Boot 4; the old rabbit-amqp-client.version name is silently ignored). This property is what
+// actually forces revAmqpClient into the shaded jar — the amqp module's explicit version is
+// otherwise overridden back down to the BOM version by the dependency-management plugin.
+ext['rabbitmq-client.version'] = revAmqpClient
+// httpcore5 / httpcore5-h2: pinned to the Boot 4.2 BOM's 5.4.4 (>= 5.4.3, which cleared
+// CVE-2026-54399) so this override can never downgrade the BOM. Shared by both artifacts.
+ext['httpcore5.version'] = '5.4.4'
 
 // Conductor's default is ES6, but SB brings in ES7
 ext['elasticsearch.version'] = revElasticSearch7

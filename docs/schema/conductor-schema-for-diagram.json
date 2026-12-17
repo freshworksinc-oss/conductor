@@ -1,0 +1,353 @@
+{
+  "title": "Conductor Database Schema",
+  "description": "Schema for Postgres (primary) + Redis (queues & locks) + OpenSearch OR Postgres (indexing). Hybrid deployment.",
+  "deployment": {
+    "primary_storage": "PostgreSQL",
+    "queues": "Redis (Orkes RedisQueueDAO)",
+    "locks": "Redis (Redisson)",
+    "indexing": "PostgreSQL OR OpenSearch (per cluster)"
+  },
+  "config": {
+    "db": "conductor.db.type=postgres",
+    "queue": "conductor.queue.type=redis_standalone",
+    "lock": "conductor.workflow-execution-lock.type=redis",
+    "indexing_postgres": "conductor.indexing.type=postgres",
+    "indexing_opensearch": "conductor.indexing.type=opensearch"
+  },
+  "stores": [
+    {
+      "id": "postgres_primary",
+      "name": "PostgreSQL",
+      "role": "Primary storage — metadata, execution state, poll data",
+      "color": "#336791",
+      "tables": [
+        {
+          "name": "meta_workflow_def",
+          "group": "Metadata",
+          "description": "Workflow definition versions",
+          "primary_key": ["name", "version"],
+          "columns": [
+            { "name": "name", "type": "varchar(255)", "pk": true },
+            { "name": "version", "type": "int", "pk": true },
+            { "name": "latest_version", "type": "int", "note": "marks current version" },
+            { "name": "json_data", "type": "TEXT", "note": "full WorkflowDef JSON" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "meta_task_def",
+          "group": "Metadata",
+          "description": "Task definitions",
+          "primary_key": ["name"],
+          "columns": [
+            { "name": "name", "type": "varchar(255)", "pk": true },
+            { "name": "json_data", "type": "TEXT", "note": "full TaskDef JSON" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "meta_event_handler",
+          "group": "Metadata",
+          "description": "Event handler definitions",
+          "primary_key": ["id"],
+          "columns": [
+            { "name": "id", "type": "SERIAL", "pk": true },
+            { "name": "name", "type": "varchar(255)" },
+            { "name": "event", "type": "varchar(255)" },
+            { "name": "active", "type": "boolean" },
+            { "name": "json_data", "type": "TEXT", "note": "EventHandler JSON" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "workflow",
+          "group": "Execution",
+          "description": "Running workflow instances",
+          "primary_key": ["workflow_id"],
+          "columns": [
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true },
+            { "name": "correlation_id", "type": "varchar(255)", "nullable": true },
+            { "name": "json_data", "type": "TEXT", "note": "full Workflow JSON blob" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "task",
+          "group": "Execution",
+          "description": "Task instances",
+          "primary_key": ["task_id"],
+          "columns": [
+            { "name": "task_id", "type": "varchar(255)", "pk": true },
+            { "name": "json_data", "type": "TEXT", "note": "full Task JSON blob" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "workflow_to_task",
+          "group": "Execution",
+          "description": "Maps workflows to their tasks",
+          "primary_key": ["workflow_id", "task_id"],
+          "columns": [
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true, "fk": "workflow.workflow_id" },
+            { "name": "task_id", "type": "varchar(255)", "pk": true, "fk": "task.task_id" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "task_scheduled",
+          "group": "Execution",
+          "description": "Tasks scheduled but not yet started",
+          "primary_key": ["workflow_id", "task_key"],
+          "columns": [
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true, "fk": "workflow.workflow_id" },
+            { "name": "task_key", "type": "varchar(255)", "pk": true },
+            { "name": "task_id", "type": "varchar(255)", "fk": "task.task_id" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "task_in_progress",
+          "group": "Execution",
+          "description": "Tracks in-progress tasks per task definition",
+          "primary_key": ["task_def_name", "task_id"],
+          "columns": [
+            { "name": "task_def_name", "type": "varchar(255)", "pk": true },
+            { "name": "task_id", "type": "varchar(255)", "pk": true, "fk": "task.task_id" },
+            { "name": "workflow_id", "type": "varchar(255)", "fk": "workflow.workflow_id" },
+            { "name": "in_progress_status", "type": "boolean" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "workflow_pending",
+          "group": "Execution",
+          "description": "Pending workflows grouped by workflow type",
+          "primary_key": ["workflow_type", "workflow_id"],
+          "columns": [
+            { "name": "workflow_type", "type": "varchar(255)", "pk": true },
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true, "fk": "workflow.workflow_id" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "workflow_def_to_workflow",
+          "group": "Execution",
+          "description": "Index workflows by definition name and date",
+          "primary_key": ["workflow_def", "date_str", "workflow_id"],
+          "columns": [
+            { "name": "workflow_def", "type": "varchar(255)", "pk": true },
+            { "name": "date_str", "type": "varchar(60)", "pk": true },
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true, "fk": "workflow.workflow_id" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "event_execution",
+          "group": "Execution",
+          "description": "Event handler execution records",
+          "primary_key": ["event_handler_name", "event_name", "execution_id"],
+          "columns": [
+            { "name": "event_handler_name", "type": "varchar(255)", "pk": true },
+            { "name": "event_name", "type": "varchar(255)", "pk": true },
+            { "name": "execution_id", "type": "varchar(255)", "pk": true },
+            { "name": "message_id", "type": "varchar(255)" },
+            { "name": "json_data", "type": "TEXT" },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        },
+        {
+          "name": "poll_data",
+          "group": "Poll",
+          "description": "Last worker poll time per queue/domain (stays in Postgres even with Redis queues)",
+          "primary_key": ["queue_name", "domain"],
+          "columns": [
+            { "name": "queue_name", "type": "varchar(255)", "pk": true },
+            { "name": "domain", "type": "varchar(255)", "pk": true },
+            { "name": "json_data", "type": "TEXT", "note": "lastPollTime etc." },
+            { "name": "created_on", "type": "TIMESTAMP" },
+            { "name": "modified_on", "type": "TIMESTAMP" }
+          ]
+        }
+      ],
+      "unused_tables": [
+        {
+          "name": "queue",
+          "reason": "Queues live in Redis when conductor.queue.type=redis_*"
+        },
+        {
+          "name": "queue_message",
+          "reason": "Queues live in Redis when conductor.queue.type=redis_*"
+        },
+        {
+          "name": "locks",
+          "reason": "Locks live in Redis when conductor.workflow-execution-lock.type=redis"
+        }
+      ]
+    },
+    {
+      "id": "postgres_indexing",
+      "name": "PostgreSQL Indexing",
+      "role": "Search/index — only when conductor.indexing.type=postgres",
+      "color": "#5B8C5A",
+      "optional": true,
+      "tables": [
+        {
+          "name": "workflow_index",
+          "group": "Search",
+          "description": "Denormalized workflow search index",
+          "primary_key": ["workflow_id"],
+          "columns": [
+            { "name": "workflow_id", "type": "varchar(255)", "pk": true, "fk": "workflow.workflow_id" },
+            { "name": "correlation_id", "type": "varchar(128)" },
+            { "name": "workflow_type", "type": "varchar(128)" },
+            { "name": "start_time", "type": "TIMESTAMPTZ" },
+            { "name": "status", "type": "varchar(32)" },
+            { "name": "update_time", "type": "TIMESTAMPTZ" },
+            { "name": "json_data", "type": "JSONB", "note": "searchable summary + GIN indexes" }
+          ]
+        },
+        {
+          "name": "task_index",
+          "group": "Search",
+          "description": "Denormalized task search index",
+          "primary_key": ["task_id"],
+          "columns": [
+            { "name": "task_id", "type": "varchar(255)", "pk": true, "fk": "task.task_id" },
+            { "name": "task_type", "type": "TEXT" },
+            { "name": "task_def_name", "type": "TEXT" },
+            { "name": "status", "type": "varchar(32)" },
+            { "name": "start_time", "type": "TIMESTAMPTZ" },
+            { "name": "update_time", "type": "TIMESTAMPTZ" },
+            { "name": "workflow_type", "type": "varchar(128)" },
+            { "name": "json_data", "type": "JSONB" }
+          ]
+        },
+        {
+          "name": "task_execution_logs",
+          "group": "Search",
+          "description": "Task execution log lines",
+          "primary_key": ["log_id"],
+          "columns": [
+            { "name": "log_id", "type": "SERIAL", "pk": true },
+            { "name": "task_id", "type": "varchar(255)", "fk": "task.task_id" },
+            { "name": "log", "type": "TEXT" },
+            { "name": "created_time", "type": "TIMESTAMPTZ" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "role": "Task queues + workflow execution locks",
+      "color": "#DC382D",
+      "structures": [
+        {
+          "name": "Task Queue",
+          "group": "Queues",
+          "key_pattern": "{queueNamespacePrefix}.{stack}.QUEUE.{queueName}.{shard}",
+          "example": "conductor_queues.prod.QUEUE.TASK_TYPE_myTask.c",
+          "redis_types": [
+            { "key": "{queueKey}", "type": "Sorted Set (ZSET)", "description": "message IDs scored by time/priority" },
+            { "key": "{queueKey}_payload", "type": "Hash", "description": "message payloads when non-empty" }
+          ],
+          "notes": "Orkes RedisQueueDAO. Shard = last char of availability zone."
+        },
+        {
+          "name": "Workflow Lock",
+          "group": "Locks",
+          "key_pattern": "{namespace}.{lockId}",
+          "example": "conductor_locks.workflow-abc-123",
+          "redis_types": [
+            { "key": "{namespace}.{workflowId}", "type": "Redisson RLock", "description": "distributed lock per workflow execution" }
+          ],
+          "notes": "RedisLock via Redisson. lockId is typically workflow_id."
+        }
+      ]
+    },
+    {
+      "id": "opensearch",
+      "name": "OpenSearch",
+      "role": "Search/index — only when conductor.indexing.type=opensearch",
+      "color": "#005EB8",
+      "optional": true,
+      "indices": [
+        {
+          "name": "{prefix}_workflow",
+          "description": "Workflow search documents",
+          "fields": [
+            { "name": "workflowId", "type": "keyword" },
+            { "name": "workflowType", "type": "keyword" },
+            { "name": "status", "type": "keyword" },
+            { "name": "correlationId", "type": "keyword" },
+            { "name": "startTime", "type": "date" },
+            { "name": "endTime", "type": "date" },
+            { "name": "updateTime", "type": "date" },
+            { "name": "input", "type": "text" },
+            { "name": "output", "type": "text" }
+          ]
+        },
+        {
+          "name": "{prefix}_task",
+          "description": "Task search documents",
+          "fields": [
+            { "name": "taskId", "type": "keyword" },
+            { "name": "taskType", "type": "keyword" },
+            { "name": "taskDefName", "type": "keyword" },
+            { "name": "status", "type": "keyword" },
+            { "name": "workflowId", "type": "keyword" },
+            { "name": "workflowType", "type": "keyword" },
+            { "name": "startTime", "type": "date" },
+            { "name": "endTime", "type": "date" },
+            { "name": "input", "type": "text" },
+            { "name": "output", "type": "text" }
+          ]
+        },
+        {
+          "name": "*task*log*",
+          "description": "Time-rotated task log template",
+          "fields": [
+            { "name": "taskId", "type": "keyword" },
+            { "name": "log", "type": "keyword" },
+            { "name": "createdTime", "type": "long" }
+          ]
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    { "from": "meta_workflow_def", "to": "workflow", "type": "defines", "cardinality": "1:N", "via": "workflow_type in json_data" },
+    { "from": "meta_task_def", "to": "task", "type": "defines", "cardinality": "1:N", "via": "task_def in json_data" },
+    { "from": "workflow", "to": "task", "type": "contains", "cardinality": "1:N", "via": "workflow_to_task" },
+    { "from": "workflow", "to": "task_scheduled", "type": "has", "cardinality": "1:N" },
+    { "from": "workflow", "to": "workflow_pending", "type": "listed_in", "cardinality": "1:1" },
+    { "from": "workflow", "to": "workflow_def_to_workflow", "type": "indexed_by", "cardinality": "1:N" },
+    { "from": "task", "to": "task_in_progress", "type": "tracked_in", "cardinality": "1:1" },
+    { "from": "workflow", "to": "workflow_index", "type": "indexed_as", "cardinality": "1:1", "optional": true, "store": "postgres_indexing" },
+    { "from": "task", "to": "task_index", "type": "indexed_as", "cardinality": "1:1", "optional": true, "store": "postgres_indexing" },
+    { "from": "task", "to": "task_execution_logs", "type": "has_logs", "cardinality": "1:N", "optional": true, "store": "postgres_indexing" },
+    { "from": "workflow", "to": "{prefix}_workflow", "type": "indexed_as", "cardinality": "1:1", "optional": true, "store": "opensearch" },
+    { "from": "task", "to": "{prefix}_task", "type": "indexed_as", "cardinality": "1:1", "optional": true, "store": "opensearch" },
+    { "from": "task", "to": "Task Queue", "type": "queued_in", "cardinality": "N:1", "store": "redis", "via": "TASK_TYPE_{taskType} queue" },
+    { "from": "workflow", "to": "Workflow Lock", "type": "locked_by", "cardinality": "1:1", "store": "redis", "via": "workflow_id" }
+  ],
+  "diagram_groups": {
+    "Metadata": ["meta_workflow_def", "meta_task_def", "meta_event_handler"],
+    "Execution": ["workflow", "task", "workflow_to_task", "task_scheduled", "task_in_progress", "workflow_pending", "workflow_def_to_workflow", "event_execution"],
+    "Poll": ["poll_data"],
+    "Postgres Search": ["workflow_index", "task_index", "task_execution_logs"],
+    "Redis": ["Task Queue", "Workflow Lock"],
+    "OpenSearch": ["{prefix}_workflow", "{prefix}_task", "*task*log*"]
+  }
+}

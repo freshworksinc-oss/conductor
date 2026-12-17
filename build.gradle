@@ -8,7 +8,7 @@ buildscript {
         }
     }
     dependencies {
-        classpath 'org.springframework.boot:spring-boot-gradle-plugin:3.5.15'
+        classpath 'org.springframework.boot:spring-boot-gradle-plugin:4.2.0'
         classpath 'com.diffplug.spotless:spotless-plugin-gradle:6.+'
     }
 }
@@ -21,13 +21,11 @@ plugins {
     id 'signing'
     id 'java-library'
     id "com.diffplug.spotless" version "6.25.0"
-    id 'org.springframework.boot' version '3.5.15'
+    id 'org.springframework.boot' version '4.2.0'
 }
 
 // Establish version and status
 ext.githubProjectName = rootProject.name // Change if github project name is not the same as the root project's name
-
-ext["tomcat.version"] = "10.1.59"
 
 subprojects {
     tasks.withType(Javadoc).all { enabled = false }
@@ -64,7 +62,8 @@ allprojects {
             resolutionStrategy.eachDependency { details ->
                 // Compat: align all com.fasterxml.jackson.* to the same version — mixed versions cause ClassNotFoundException
                 if (details.requested.group.startsWith('com.fasterxml.jackson.')) {
-                    details.useVersion "2.18.11"
+                    // jackson-annotations is published without patch versions since 2.20 (2.21, not 2.21.x).
+                    details.useVersion(details.requested.name == 'jackson-annotations' ? "2.21" : "2.21.10")
                 }
                 // Compat: Spring Boot 3.5 requires HttpClient 5.4+ for TlsSocketStrategy.
                 if (details.requested.group == 'org.apache.httpcomponents.client5'
@@ -76,7 +75,24 @@ allprojects {
                     details.useVersion '1.86'
                 }
                 if (details.requested.group == 'org.xerial.snappy' && details.requested.name == 'snappy-java') {
-                    details.useVersion '1.1.10.9'
+                    details.useVersion '1.1.10.10'
+                }
+                // Security: kafka-clients pulls zstd-jni 1.5.7-17 (Critical CVE-2026-150714), fixed only in 1.6.0-2.
+                if (details.requested.group == 'com.github.luben' && details.requested.name == 'zstd-jni') {
+                    details.useVersion '1.6.0-2'
+                }
+                // Security (FedRAMP rescan 2026-12-17): transitive jars with fixed versions available.
+                // google-api-client (GHSA-m4gc-hcgx-wmc7, Critical) arrives via the Google Cloud libraries.
+                if (details.requested.group == 'com.google.api-client' && details.requested.name == 'google-api-client') {
+                    details.useVersion '2.9.2'
+                }
+                // conscrypt (CVE-2026-132784, High) arrives via Google libraries.
+                if (details.requested.group == 'org.conscrypt' && details.requested.name == 'conscrypt-openjdk-uber') {
+                    details.useVersion '2.10.0'
+                }
+                // jcodings (GHSA-jwmh-hw8c-qhhg, High) arrives via jackson-jq -> joni; backs JQ regex support.
+                if (details.requested.group == 'org.jruby.jcodings' && details.requested.name == 'jcodings') {
+                    details.useVersion '1.0.65'
                 }
                 if (details.requested.group == 'org.jsoup') {
                     details.useVersion '1.23.2'
@@ -95,7 +111,7 @@ allprojects {
                 }
                 // Compat: Flyway database modules must match Flyway core's internal API.
                 if (details.requested.group == 'org.flywaydb') {
-                    details.useVersion "11.7.2"
+                    details.useVersion revFlyway
                 }
                 // Compat: commons-lang3 3.18.0+ required by Testcontainers/commons-compress
                 if (details.requested.group == 'org.apache.commons' && details.requested.name == 'commons-lang3') {
@@ -105,16 +121,16 @@ allprojects {
                 if (details.requested.group == 'org.lz4' && details.requested.name == 'lz4-java') {
                     details.useVersion '1.8.1'
                 }
-                // RapidFort: at.yawk.lz4:lz4-java (Kafka transitives) — GHSA-* through 1.11.4
+                // RapidFort: at.yawk.lz4:lz4-java (Kafka transitives) — GHSA-48mj-8f7c-7qfm affects <= 1.12.0
                 if (details.requested.group == 'at.yawk.lz4' && details.requested.name == 'lz4-java') {
-                    details.useVersion '1.11.4'
+                    details.useVersion '1.12.1'
                 }
                 // Align OTel API with revOpenTelemetryApi (micrometer / agent transitives).
                 if (details.requested.group == 'io.opentelemetry' && details.requested.name == 'opentelemetry-api') {
                     details.useVersion revOpenTelemetryApi
                 }
-                // #1534/#964: micrometer-registry-otlp 1.15.x requests opentelemetry-proto
-                // 1.5.0-alpha (protobuf 4.x). Force it back to the 1.3.2-alpha line (protobuf 3.x,
+                // #1534/#964: micrometer-registry-otlp requests a newer opentelemetry-proto
+                // (protobuf 4.x). Force it back to the 1.3.2-alpha line (protobuf 3.x,
                 // GeneratedMessageV3) so the protobuf 3.x pin (#964, GraalVM polyglot) holds.
                 // micrometer's OTLP serializer only uses metrics/common/resource messages, all
                 // present in 1.3.2-alpha. See dependencies.gradle (revOpenTelemetryProto).
@@ -143,8 +159,12 @@ allprojects {
 
     dependencyManagement {
         imports {
-            // dependency versions for the BOM can be found at https://docs.spring.io/spring-boot/docs/3.5.14/reference/htmlsingle/#appendix.dependency-versions
+            // dependency versions for the BOM can be found at https://docs.spring.io/spring-boot/docs/4.2.0/reference/htmlsingle/#appendix.dependency-versions
             mavenBom(SpringBootPlugin.BOM_COORDINATES)
+        }
+        dependencies {
+            // Spring Boot 4 no longer manages spring-retry (retry moved into Spring Framework 7 core).
+            dependency 'org.springframework.retry:spring-retry:2.0.13'
         }
     }
 

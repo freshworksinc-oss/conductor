@@ -7,6 +7,8 @@ dependencies {
     annotationsProcessorCodegen project(':conductor-annotations-processor')
 
     compileOnly 'org.springframework.boot:spring-boot-starter'
+    // Boot 4 defaults to Jackson 3; Conductor stays on Jackson 2 via the compatibility module.
+    implementation 'org.springframework.boot:spring-boot-jackson2'
     compileOnly 'org.springframework.boot:spring-boot-starter-validation'
 
     compileOnly "org.springdoc:springdoc-openapi-starter-webmvc-ui:${revSpringDoc}"

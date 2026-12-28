@@ -7,12 +7,18 @@ import {
 } from "utils/legacyUiSwitch";
 
 /**
+ * The classic UI switch is turned off (the backend no longer routes to the classic UI).
+ * Set to false to bring the banner back; it then follows the existing feature flags.
+ */
+const CLASSIC_UI_SWITCH_DISABLED = true;
+
+/**
  * Shown on workflow home when classic UI switch is configured (cookie or legacy DNS).
  */
 export default function LegacyUiSwitchBanner() {
   const { pathname, search } = useLocation();
 
-  if (!isClassicUiSwitchAvailable()) {
+  if (CLASSIC_UI_SWITCH_DISABLED || !isClassicUiSwitchAvailable()) {
     return null;
   }
 

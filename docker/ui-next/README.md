@@ -9,6 +9,8 @@ Legacy tenant UI (`ui/`, CRA dev server) lives in **`docker/ui/Dockerfile`**.
 From the repository root:
 
 ```bash
+# The runtime base image is in the internal ECR; log in first:
+#   aws ecr get-login-password --region us-east-1 | podman login --username AWS --password-stdin 396420358689.dkr.ecr.us-east-1.amazonaws.com
 docker build -f docker/ui-next/Dockerfile -t conductor:ui-next .
 ```
 

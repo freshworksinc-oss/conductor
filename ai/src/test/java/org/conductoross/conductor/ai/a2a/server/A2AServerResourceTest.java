@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -229,7 +230,10 @@ class A2AServerResourceTest {
         when(agent.sendMessage(eq("order_pizza"), any(A2AMessage.class)))
                 .thenReturn(task("wf-1", TaskState.WORKING));
 
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(resource).build();
+        MockMvc mvc =
+                MockMvcBuilders.standaloneSetup(resource)
+                        .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+                        .build();
         mvc.perform(
                         post("/api/a2a/workflow/order_pizza/rpc")
                                 .contentType(MediaType.APPLICATION_JSON)

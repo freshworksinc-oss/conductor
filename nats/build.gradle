@@ -9,5 +9,5 @@ dependencies {
     implementation "io.reactivex:rxjava:${revRxJava}"
 
     compileOnly 'org.springframework.boot:spring-boot-starter'
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
 }

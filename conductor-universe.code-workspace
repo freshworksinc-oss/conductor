@@ -1,0 +1,22 @@
+{
+"folders": [
+    {
+        "path": "/Users/adonthi/Documents/fws/conductor"
+    },
+    {
+        "path": "/Users/adonthi/Documents/fws/ceapps-infra-templates"
+    },
+    {
+        "path": "/Users/adonthi/Documents/fws/fw-k8s-commons"
+    },
+    {
+        "path": "/Users/adonthi/Documents/fws/CloudIaC"
+    },
+    {
+        "path": "/Users/adonthi/Documents/fws/haystack_alert_rules"
+    },
+    {
+        "path": "../fws/haystack-services"
+    }
+]
+}

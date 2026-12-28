@@ -8,10 +8,12 @@ repositories {
 }
 
 dependencies {
+    // Spring Boot 4 split auto-configuration into per-technology modules.
+    testImplementation 'org.springframework.boot:spring-boot-jdbc'
     compileOnly 'org.springframework.boot:spring-boot-starter'
     // Needed to compile A2A push-notification callback controller and Conductor-Agents activation glue;
     // supplied by the server at runtime.
-    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
     compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
     // SchemaValidationException, which this module catches, is a jakarta.validation.ValidationException.
     compileOnly 'org.springframework.boot:spring-boot-starter-validation'
@@ -54,7 +56,7 @@ dependencies {
     api "org.springframework.boot:spring-boot-starter-jdbc"
 
 
-    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
     // The API only, not spring-boot-starter-validation: the starter puts hibernate-validator on
     // the test classpath, which switches on Spring's method-validation proxying and breaks the
     // A2A tests' mock verification. Catching SchemaValidationException only needs the class.

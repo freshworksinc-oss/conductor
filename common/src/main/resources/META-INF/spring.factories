@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.netflix.conductor.common.config.Jackson2HttpConverterDefaults

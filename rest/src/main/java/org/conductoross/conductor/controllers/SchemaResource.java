@@ -62,8 +62,8 @@ public class SchemaResource {
     /**
      * The body is a list. Three of the six shipped schema clients post a bare object instead, which
      * is accepted because the server sets {@code
-     * spring.jackson.deserialization.accept-single-value-as-array}. Taking a bare {@code SchemaDef}
-     * here instead would reject the other three.
+     * spring.jackson2.deserialization.accept-single-value-as-array}. Taking a bare {@code
+     * SchemaDef} here instead would reject the other three.
      *
      * <p>{@code @Valid} here validates the list, not its elements — cascading into them would need
      * {@code List<@Valid SchemaDef>} — so {@link SchemaDef}'s {@code @NotNull} on {@code type} is

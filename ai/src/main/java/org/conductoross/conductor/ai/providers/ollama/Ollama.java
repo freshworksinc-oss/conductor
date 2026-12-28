@@ -117,7 +117,7 @@ public class Ollama implements AIModel {
                         ? httpClient.newBuilder().readTimeout(config.getTimeout()).build()
                         : httpClient;
         var factory =
-                new org.springframework.http.client.OkHttp3ClientHttpRequestFactory(effective);
+                new org.conductoross.conductor.ai.http.OkHttpClientHttpRequestFactory(effective);
         RestClient.Builder builder = RestClient.builder().requestFactory(factory);
         if (StringUtils.isNotBlank(config.getAuthHeaderName())) {
             builder.defaultHeader(config.getAuthHeaderName(), config.getAuthHeader());

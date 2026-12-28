@@ -16,6 +16,8 @@ plugins {
 }
 
 dependencies {
+    // Spring Boot 4 split auto-configuration into per-technology modules.
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics'
     implementation project(':conductor-core')
     implementation project(':conductor-rest')
     implementation project(':conductor-grpc-server')
@@ -97,7 +99,7 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.retry:spring-retry'
 
     implementation 'org.springframework.boot:spring-boot-starter-log4j2'
@@ -106,6 +108,12 @@ dependencies {
     implementation "org.postgresql:postgresql:${revPostgres}"
 
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // Spring Boot 4 split these out of the old auto-configure jar; needed at runtime.
+    implementation 'org.springframework.boot:spring-boot-flyway'
+    // Conductor's HTTP/JSON stack stays on Jackson 2 (see spring.http.converters.preferred-json-mapper).
+    implementation 'org.springframework.boot:spring-boot-jackson2'
+    implementation 'org.springframework.boot:spring-boot-restclient'
+    implementation 'org.springframework.boot:spring-boot-opentelemetry'
     implementation "io.orkes.queues:orkes-conductor-queues:${revOrkesQueues}"
 
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${revSpringDoc}"

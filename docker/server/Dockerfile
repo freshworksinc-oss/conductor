@@ -12,8 +12,13 @@
 # The bundled UI is the Freshworks customized React app in ui/ (not upstream ui-next).
 #
 
-# Must be declared before any FROM to use in a later FROM (ui-builder).
+# Must be declared before any FROM to use in a later FROM (ui-builder / final stage).
 ARG NODE_IMAGE=node:20-bookworm
+# Runtime base: Freshworks RapidFort-curated Corretto 21 on Debian 13 (trixie), non-FIPS, from the internal ECR.
+# OS and Java patches come from the curated image. The build host must be logged in first (the Jenkins job does this):
+#   aws ecr get-login-password --region us-east-1 | podman login --username AWS --password-stdin 396420358689.dkr.ecr.us-east-1.amazonaws.com
+# For FIPS use the tag jdk-corretto-21.0.13-trixie-fips-rfcurated-latest. The previous base was debian:stable-slim.
+ARG RUNTIME_IMAGE=396420358689.dkr.ecr.us-east-1.amazonaws.com/rfcurated:jdk-corretto-21.0.13-trixie-rfcurated-latest
 
 # ===========================================================================================================
 # 0. Builder stage
@@ -78,15 +83,17 @@ RUN if [ "$SKIP_UI" = "true" ]; then \
 # ===========================================================================================================
 # 2. Final stage
 # ===========================================================================================================
-FROM debian:stable-slim
+FROM ${RUNTIME_IMAGE}
 
 LABEL maintainer="Orkes OSS <oss@orkes.io>"
 
-# Install runtime packages, then upgrade to pick up Debian security fixes (curl, JRE, zlib, …).
-# Rebuild with: docker build --pull -f docker/server/Dockerfile .
+# The curated base already ships Java 21 (Corretto) and carries the OS/Java patches, so there is no openjdk
+# package and no "apt-get upgrade" (an upgrade would pull uncurated packages over the curated ones). Only add
+# what the base lacks: nginx (serves the UI), curl (HEALTHCHECK) and CA certificates.
+# Stay root for the install; the deployment image (ceapps-infra-templates) sets the non-root USER.
+USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-21-jre-headless nginx curl ca-certificates \
-    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends nginx curl ca-certificates \
     && rm -f /etc/nginx/sites-enabled/default \
     && rm -rf /var/lib/apt/lists/*
 
@@ -107,6 +114,7 @@ COPY docker/server/nginx/nginx.conf  /etc/nginx/conf.d/default.conf
 
 # Copy the files for the server into the app folders
 RUN chmod +x /app/startup.sh
+RUN chmod +x /app/fw-secrets-util
 
 HEALTHCHECK --interval=60s --timeout=30s --retries=10 CMD curl -I -XGET http://localhost:8080/health || exit 1
 

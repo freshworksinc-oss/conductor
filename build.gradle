@@ -97,6 +97,15 @@ allprojects {
                 if (details.requested.group == 'org.jsoup') {
                     details.useVersion '1.23.2'
                 }
+                // asm-commons/analysis (CVE-2026-110270/110591/110262) arrive at 5.0.3 via scylla-driver -> jnr-ffi 2.1.7.
+                // asm core is already resolved to 9.11.1 there; align the rest of the family.
+                if (details.requested.group == 'org.ow2.asm') {
+                    details.useVersion '9.11.1'
+                }
+                // objenesis (CVE-2026-116486) arrives at 3.3 via kryo 5.5.0 (scylla-driver); 3.x API is stable.
+                if (details.requested.group == 'org.objenesis' && details.requested.name == 'objenesis') {
+                    details.useVersion '3.6'
+                }
                 if (details.requested.group == 'io.modelcontextprotocol.sdk' && details.requested.name == 'mcp-core') {
                     details.useVersion revMCP
                 }

@@ -68,14 +68,14 @@ allprojects {
                 // Compat: Spring Boot 3.5 requires HttpClient 5.4+ for TlsSocketStrategy.
                 if (details.requested.group == 'org.apache.httpcomponents.client5'
                         && details.requested.name == 'httpclient5') {
-                    details.useVersion "5.6.3"
+                    details.useVersion "5.6.4"
                 }
                 // Security: RapidFort / GHSA — Bouncy Castle, Snappy, jsoup, MCP, Guava, MongoDB sync
                 if (details.requested.group == 'org.bouncycastle') {
                     details.useVersion '1.86'
                 }
                 if (details.requested.group == 'org.xerial.snappy' && details.requested.name == 'snappy-java') {
-                    details.useVersion '1.1.10.10'
+                    details.useVersion '1.1.10.13'
                 }
                 // Security: kafka-clients pulls zstd-jni 1.5.7-17 (Critical CVE-2026-150714), fixed only in 1.6.0-2.
                 if (details.requested.group == 'com.github.luben' && details.requested.name == 'zstd-jni') {
@@ -96,6 +96,14 @@ allprojects {
                 }
                 if (details.requested.group == 'org.jsoup') {
                     details.useVersion '1.23.2'
+                }
+                // Security: Tomcat 11.0.30 fixes CVE-2026-137599 (embed-core) and CVE-2026-136824 (embed-websocket).
+                if (details.requested.group == 'org.apache.tomcat.embed') {
+                    details.useVersion '11.0.30'
+                }
+                // Security: commons-codec 1.23.0 fixes CVE-2026-119078 / CVE-2026-124077.
+                if (details.requested.group == 'commons-codec' && details.requested.name == 'commons-codec') {
+                    details.useVersion '1.23.0'
                 }
                 // asm-commons/analysis (CVE-2026-110270/110591/110262) arrive at 5.0.3 via scylla-driver -> jnr-ffi 2.1.7.
                 // asm core is already resolved to 9.11.1 there; align the rest of the family.

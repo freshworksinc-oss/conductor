@@ -63,7 +63,7 @@ ext {
     revJq = '0.0.13'
     revJsr311Api = '1.1.1'
     revMockServerClient = '5.12.0'
-    revSpringDoc = '3.1.1'
+    revSpringDoc = '3.3.1'
     revOrkesQueues = '2.0.0.rc3'
     revPowerMock = '2.0.9'
     revProtogenAnnotations = '1.0.0'
